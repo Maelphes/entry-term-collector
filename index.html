@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entry Term Collector: free-text synonyms from the MeSH thesaurus</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' role='img' aria-label='Entry Term Collector'%3E%3Crect x='1' y='1' width='62' height='62' rx='12' fill='%23000'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='4.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='32' cy='13' r='6'/%3E%3Cpath d='M32 19v12M12 31h40M12 31v10M32 31v10M52 31v10'/%3E%3Ccircle cx='12' cy='48' r='6'/%3E%3Ccircle cx='32' cy='48' r='6'/%3E%3Ccircle cx='52' cy='48' r='6'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+  /* Theme: follows the system setting unless the user picks one with the sun/moon button (<html data-theme="light|dark">). */
+  :root { color-scheme: light dark; --bg:#fafaf8; --fg:#1f2328; --muted:#636c76; --card:#fff; --line:#d8dce0; --accent:#1f6feb; --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; --hl:rgba(31,111,235,.12); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg:#12151a; --fg:#e6e8ea; --muted:#9aa4af; --card:#1a1f26; --line:#2f3640; --accent:#58a6ff; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --hl:rgba(88,166,255,.16); }
+  }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; --bg:#12151a; --fg:#e6e8ea; --muted:#9aa4af; --card:#1a1f26; --line:#2f3640; --accent:#58a6ff; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --hl:rgba(88,166,255,.16); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; display:flex; align-items:center; gap:12px; }
+  h2 { font-size:1.05rem; margin:0 0 8px; }
+  .logo { width:48px; height:48px; flex:none; }
+  .logo-dark { display:none; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .logo-light { display:none; } :root:not([data-theme="light"]) .logo-dark { display:block; } }
+  :root[data-theme="dark"] .logo-light { display:none; } :root[data-theme="dark"] .logo-dark { display:block; }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:4px; }
+  .top h1 { margin:0; }
+  button.icon { padding:8px; line-height:0; border-radius:8px; }
+  button.icon svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+  label { font-weight:600; display:block; margin-bottom:4px; }
+  select, input[type=text] { width:100%; font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start; margin-top:12px; }
+  .row > div { flex:1 1 220px; }
+  .hint { color:var(--muted); font-size:13px; margin-top:4px; }
+  button { font:inherit; padding:8px 14px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:inherit; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.small { padding:3px 10px; font-size:13px; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; align-items:center; }
+  progress { width:100%; height:10px; }
+  .stats { display:flex; gap:16px; flex-wrap:wrap; margin:10px 0; font-weight:600; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { position:sticky; top:0; background:var(--card); }
+  .tablewrap { max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:6px; margin-top:8px; }
+  a { color:var(--accent); }
+  details { margin-top:10px; color:var(--muted); font-size:13px; }
+  .inline { display:inline-flex; gap:6px; align-items:center; font-weight:400; margin:0; }
+  .msg { margin-top:8px; min-height:1.4em; }
+  .tag { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 4px; margin-right:6px; text-transform:uppercase; white-space:nowrap; }
+  fieldset { border:1px solid var(--line); border-radius:6px; margin:14px 0 0; padding:8px 12px 10px; }
+  legend { font-weight:600; padding:0 6px; }
+  fieldset label.inline { display:flex; margin:4px 0; }
+  .opts { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:2px 16px; margin-top:10px; }
+  .opts label.inline { align-items:flex-start; }
+  /* candidate list */
+  #cands { margin-top:10px; display:flex; flex-direction:column; gap:6px; }
+  #cands button { text-align:left; display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; }
+  #cands .uid, .code { font:12px ui-monospace,Consolas,monospace; color:var(--muted); }
+  /* tree */
+  .tree { border:1px solid var(--line); border-radius:6px; margin-top:10px; padding:8px 10px 10px; overflow-x:auto; }
+  .treehead { font-size:13px; color:var(--muted); margin-bottom:4px; }
+  .tree ul { list-style:none; margin:0; padding-left:20px; }
+  .tree > ul { padding-left:0; }
+  .tree li { margin:0; }
+  .node { display:flex; align-items:baseline; gap:6px; padding:1px 4px; border-radius:4px; white-space:nowrap; }
+  .node.focus { background:var(--hl); font-weight:700; }
+  .node .tog { width:20px; padding:0; border:0; background:none; color:var(--muted); font-size:12px; line-height:1.5; flex:none; }
+  .node .gap { width:20px; flex:none; }
+  .node input { margin:0 2px 0 0; flex:none; align-self:center; }
+  .node .n { color:var(--muted); font-size:12px; }
+  li.dim > .node { opacity:.45; }
+  li.dim > .node a { text-decoration:line-through; }
+  li.nosel > .node { opacity:.45; }
+  .badge { font-size:11px; color:var(--accent); border:1px solid var(--accent); border-radius:4px; padding:0 4px; font-weight:600; }
+  .t-ok { color:var(--ok); }
+  td.kind { color:var(--muted); font-size:12px; white-space:nowrap; }
+  footer p { margin:6px 0; }
+</style>
+<script>try { var t = localStorage.getItem('entry-term-collector-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<main>
+  <div class="top"><h1><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true" class="logo logo-light"><g fill="none" stroke="#000" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="13" r="6"/><path d="M32 19v12M12 31h40M12 31v10M32 31v10M52 31v10"/><circle cx="12" cy="48" r="6"/><circle cx="32" cy="48" r="6"/><circle cx="52" cy="48" r="6"/></g></svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true" class="logo logo-dark"><rect x="1" y="1" width="62" height="62" rx="12" fill="#000"/><g fill="none" stroke="#fff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="13" r="6"/><path d="M32 19v12M12 31h40M12 31v10M32 31v10M52 31v10"/><circle cx="12" cy="48" r="6"/><circle cx="32" cy="48" r="6"/><circle cx="52" cy="48" r="6"/></g></svg><span>Entry Term Collector</span></h1><button id="themeBtn" type="button" class="icon"></button></div>
+  <p class="sub" style="margin-top:-2px;font-weight:600">Collect the free-text synonyms of a MeSH heading, or of its whole tree</p>
+  <p class="sub">Enter a MeSH heading, see where it sits in the MeSH tree, then choose whether to collect the Entry Terms of that heading only or of the heading and all its narrower headings (the "exploded" tree). Everything runs in your browser; requests go directly to the MeSH service of the U.S. National Library of Medicine.</p>
+
+  <section id="s1">
+    <h2>1. MeSH heading</h2>
+    <label for="q">Heading name or MeSH Unique ID</label>
+    <input type="text" id="q" placeholder="e.g. Asthma, or D001249" autocomplete="off" spellcheck="false">
+    <div class="hint">Main headings (descriptors) only. An Entry Term such as "Heart Attack" also works: the tool then shows the heading it belongs to. A MeSH Browser link is accepted, too.</div>
+    <div class="actions">
+      <button id="find" class="primary" type="button">Find heading</button>
+      <button id="clearBtn" type="button">Clear</button>
+      <span id="findMsg" class="hint" role="status"></span>
+    </div>
+    <div id="cands" hidden></div>
+  </section>
+
+  <section id="s2" hidden>
+    <h2>2. Where <span id="hname"></span> lives in the MeSH tree</h2>
+    <div class="hint" id="treeInfo"></div>
+    <div class="actions" id="treeTools">
+      <button id="expandAll" class="small" type="button">Expand all</button>
+      <button id="collapseAll" class="small" type="button">Collapse all</button>
+      <span class="hint" id="treeToolsHint"></span>
+    </div>
+    <div id="trees"></div>
+
+    <fieldset>
+      <legend>Which headings should be searched for Entry Terms?</legend>
+      <label class="inline"><input type="radio" name="scope" value="tree" checked> <span>The heading <b class="hn"></b> and <b>all narrower headings</b> below it (exploded tree)</span></label>
+      <label class="inline"><input type="radio" name="scope" value="heading"> <span>Only the heading <b class="hn"></b></span></label>
+      <div class="hint" id="scopeHint"></div>
+    </fieldset>
+
+    <div class="opts">
+      <label class="inline"><input type="checkbox" id="oHeading" checked> <span>Include the heading names themselves</span></label>
+      <label class="inline"><input type="checkbox" id="oVariants" checked> <span>Include lexical variants (e.g. plural forms such as "Asthmas")</span></label>
+      <label class="inline"><input type="checkbox" id="oComma"> <span>Leave out terms that contain a comma (mostly inverted forms; careful with chemical names)</span></label>
+      <label class="inline"><input type="checkbox" id="oSort" checked> <span>Sort and deduplicate the list</span></label>
+    </div>
+
+    <div class="actions">
+      <button id="go" class="primary" type="button">Get Entry Terms</button>
+      <button id="cancel" type="button" disabled>Cancel</button>
+      <span id="plan" class="hint"></span>
+    </div>
+    <details>
+      <summary>Request etiquette built into this tool</summary>
+      <ul>
+        <li>Narrower headings are found with one query on tree numbers. Entry Terms are then fetched for up to 100 headings per request, not one request per heading.</li>
+        <li>Requests run one at a time with a pause between them, so the MeSH service is never hit in parallel.</li>
+        <li>Temporary errors (HTTP 429 and 5xx, time-outs) are retried with increasing waits, honouring <code>Retry-After</code> when the server shares it. Headings whose request kept failing are reported, never silently left out.</li>
+        <li>Results are cached for the session, so changing only the options or the format sends nothing new.</li>
+      </ul>
+    </details>
+  </section>
+
+  <section id="results" hidden>
+    <h2>3. Entry Terms</h2>
+    <progress id="bar" value="0" max="1"></progress>
+    <div id="msg" class="hint msg" role="status"></div>
+    <div class="stats"><span class="ok" id="sTerms"></span><span id="sHeads"></span><span class="bad" id="sErr"></span></div>
+    <div class="row" style="margin-top:0">
+      <div>
+        <label for="fmt">List format</label>
+        <select id="fmt">
+          <option value="lines">One term per line</option>
+          <option value="or">"Quoted" terms joined with OR</option>
+        </select>
+        <div class="hint">Controls the copied or downloaded list.</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="copyBtn" type="button">Copy list</button>
+      <button id="dlTxt" type="button">Download list (.txt)</button>
+      <button id="dlCsv" type="button">Download table (.csv)</button>
+      <button id="retryBtn" type="button" hidden>Retry failed</button>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Term</th><th>Type</th><th>MeSH heading</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+    <div class="hint" id="tableNote"></div>
+  </section>
+
+  <footer class="hint" style="text-align:center">
+    <p>Free, non-commercial tool with no server of its own and no analytics. The heading you enter is sent from your browser directly to the NLM MeSH service. Nothing is stored in your browser except your light/dark choice. The page itself is hosted by GitHub Pages, which may log visits.</p>
+    <p>Independent tool, not affiliated with or endorsed by the U.S. National Library of Medicine (NLM). It only uses the public MeSH RDF/SPARQL service. MeSH is produced by the NLM.</p>
+    <p>Idea and method inspired by Helge Knüttel's shell script <a href="https://github.com/knh11545/cli4es/blob/main/bin/fetch_mesh_entry_terms" target="_blank" rel="noopener"><code>fetch_mesh_entry_terms</code></a> and the presentation <a href="https://epub.uni-regensburg.de/74635/1/Helge_Knuettel_et-al_MeSH_EntryTerms_via_API.pdf" target="_blank" rel="noopener">"MeSH Entry Terms via API"</a> (Knüttel et al.). No code from the script is used.</p>
+    <p><a href="https://github.com/Maelphes/entry-term-collector" target="_blank" rel="noopener">Source code on GitHub</a> · <a href="https://github.com/Maelphes/entry-term-collector/blob/HEAD/LICENSE" target="_blank" rel="noopener">Licence (MIT)</a> · <a href="https://github.com/Maelphes/entry-term-collector/blob/HEAD/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-party notices</a> (theme icons: Lucide, ISC; Feather, MIT)</p>
+  </footer>
+</main>
+
+<script>
+// <core>
+// ---------- Core logic (no DOM access; tested separately in a headless browser) ----------
+const MESH = 'http://id.nlm.nih.gov/mesh/';
+const SPARQL_URL = 'https://id.nlm.nih.gov/mesh/sparql';
+const LOOKUP_URL = 'https://id.nlm.nih.gov/mesh/lookup/';
+const CHUNK = 100;          // headings per Entry Term request
+const INTERVAL = 400;       // ms between requests
+const PREFIXES = 'PREFIX meshv: <http://id.nlm.nih.gov/mesh/vocab#>\nPREFIX mesh: <http://id.nlm.nih.gov/mesh/>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n';
+const CATEGORIES = {
+  A: 'Anatomy', B: 'Organisms', C: 'Diseases', D: 'Chemicals and Drugs',
+  E: 'Analytical, Diagnostic and Therapeutic Techniques, and Equipment', F: 'Psychiatry and Psychology',
+  G: 'Phenomena and Processes', H: 'Disciplines and Occupations',
+  I: 'Anthropology, Education, Sociology, and Social Phenomena', J: 'Technology, Industry, and Agriculture',
+  K: 'Humanities', L: 'Information Science', M: 'Named Groups', N: 'Health Care',
+  V: 'Publication Characteristics', Z: 'Geographicals',
+};
+const sleep = (ms, signal) => new Promise((resolve, reject) => {
+  if (signal && signal.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+  const t = setTimeout(resolve, ms);
+  if (signal) signal.addEventListener('abort', () => { clearTimeout(t); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
+});
+class RetryableError extends Error {}
+
+// ----- Input -----
+// -> {kind:'uid', uid} | {kind:'label', label} | {kind:'unsupported', message} | {kind:'empty'}
+function parseInput(text) {
+  let s = String(text || '').split(/\r?\n/).map(x => x.trim()).find(Boolean) || '';
+  s = s.replace(/^["'“‘]+|["'”’]+$/g, '').replace(/\s+/g, ' ').trim();
+  if (!s) return { kind: 'empty' };
+  const m = /^(?:https?:\/\/\S*?(?:[?&]ui=|\/mesh\/))?([DQC]\d{3,9})(?:\.(?:html|json|rdf))?$/i.exec(s);
+  if (m) {
+    const uid = m[1].toUpperCase();
+    if (uid[0] === 'D') return { kind: 'uid', uid };
+    return { kind: 'unsupported', message: uid[0] === 'Q' ? 'Qualifiers (subheadings, Q…) have no tree of narrower headings here. Enter a main heading (D…) instead.' : 'Supplementary Concept Records (C…) are not part of the MeSH tree. Enter a main heading (D…) instead.' };
+  }
+  return { kind: 'label', label: s };
+}
+
+// ----- Tree numbers -----
+const TN_RE = /^[A-Z]\d{2}(?:\.\d{2,4})*$/;
+const UID_RE = /^D\d{6,9}$/;
+const parentTn = tn => { const i = tn.lastIndexOf('.'); return i < 0 ? '' : tn.slice(0, i); };
+function ancestorsOf(tn) {                 // 'C08.381.495' -> ['C08', 'C08.381']
+  const out = []; let p = parentTn(tn);
+  while (p) { out.unshift(p); p = parentTn(p); }
+  return out;
+}
+
+// ----- SPARQL queries (everything interpolated is validated first) -----
+function headingQuery(uid) {
+  if (!UID_RE.test(uid)) throw new Error('Invalid MeSH Unique ID: ' + uid);
+  return PREFIXES + `SELECT ?l ?tn WHERE { mesh:${uid} rdfs:label ?l . OPTIONAL { mesh:${uid} meshv:treeNumber ?t . BIND(STR(?t) AS ?tn) } }`;
+}
+function termToHeadingQuery(termIds) {
+  for (const t of termIds) if (!/^T\d{3,9}$/.test(t)) throw new Error('Invalid term ID: ' + t);
+  return PREFIXES + `SELECT DISTINCT ?d ?l WHERE { VALUES ?t { ${termIds.map(t => 'mesh:' + t).join(' ')} } ?c meshv:term|meshv:preferredTerm ?t . ?d meshv:concept|meshv:preferredConcept ?c . ?d rdfs:label ?l . FILTER(STRSTARTS(STR(?d), "${MESH}D")) }`;
+}
+// Headings at or above the given tree numbers (ancestors, for display) and all narrower headings (tree number starts with "<tn>.").
+function treeQuery(trees) {
+  const anc = new Set(), starts = [];
+  for (const t of trees) {
+    if (!TN_RE.test(t)) throw new Error('Invalid tree number: ' + t);
+    ancestorsOf(t).forEach(a => anc.add(a)); anc.add(t);
+    starts.push(`STRSTARTS(?tn, "${MESH}${t}.")`);
+  }
+  const list = [...anc].map(a => `"${MESH}${a}"`).join(', ');
+  return PREFIXES + `SELECT ?d ?l ?tn WHERE { ?d meshv:treeNumber ?t . ?d rdfs:label ?l . BIND(STR(?t) AS ?tn) FILTER(?tn IN (${list}) || ${starts.join(' || ')}) }`;
+}
+function termsQuery(uids) {
+  for (const u of uids) if (!UID_RE.test(u)) throw new Error('Invalid MeSH Unique ID: ' + u);
+  return PREFIXES + `SELECT ?d ?hl ?t ?pt ?p ?l WHERE { VALUES ?d { ${uids.map(u => 'mesh:' + u).join(' ')} } ?d rdfs:label ?hl . ?d meshv:concept|meshv:preferredConcept ?c . ?c meshv:term|meshv:preferredTerm ?t . OPTIONAL { ?d meshv:preferredTerm ?pt } VALUES ?p { meshv:prefLabel meshv:altLabel } ?t ?p ?l }`;
+}
+const tail = uri => String(uri || '').replace(/^.*[\/#]/, '');
+const stripTn = s => String(s || '').replace(MESH, '');
+
+// ----- Polite HTTP -----
+async function fetchWithTimeout(url, init, signal, ms) {
+  const c = new AbortController(); let timedOut = false;
+  const t = setTimeout(() => { timedOut = true; c.abort(); }, ms || 60000);
+  const onAbort = () => c.abort();
+  if (signal) { if (signal.aborted) c.abort(); else signal.addEventListener('abort', onAbort, { once: true }); }
+  try { return await fetch(url, { ...init, signal: c.signal }); }
+  catch (e) { if (timedOut) throw new RetryableError('time-out'); throw e; }
+  finally { clearTimeout(t); if (signal) signal.removeEventListener('abort', onAbort); }
+}
+async function politeRequest(ctx, url, init, parse) {
+  const MAX = 5;
+  let lastErr;
+  for (let attempt = 0; attempt < MAX; attempt++) {
+    const now = Date.now();
+    const wait = Math.max(0, ctx.nextAt - now);
+    ctx.nextAt = Math.max(now, ctx.nextAt) + ctx.interval;
+    if (wait) await sleep(wait, ctx.signal);
+    let backoff = 1500 * 2 ** attempt;
+    try {
+      const res = await fetchWithTimeout(url, init, ctx.signal);
+      if (res.status === 429 || res.status >= 500) {
+        const ra = parseInt(res.headers.get('Retry-After'), 10);
+        if (ra > 0) backoff = Math.max(backoff, ra * 1000);
+        throw new RetryableError('HTTP ' + res.status);
+      }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await parse(res);
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+      lastErr = e;
+      const retryable = e instanceof RetryableError || e instanceof TypeError; // TypeError = network failure
+      if (!retryable || attempt === MAX - 1) break;
+      ctx.onNote && ctx.onNote(`Temporary problem (${e.message}); waiting ${Math.round(backoff / 1000)} s before retrying…`);
+      await sleep(backoff, ctx.signal);
+      ctx.nextAt = Math.max(ctx.nextAt, Date.now());
+    }
+  }
+  throw lastErr;
+}
+const newCtx = (signal, onNote) => ({ signal, onNote, nextAt: 0, interval: INTERVAL });
+async function sparql(ctx, query) {
+  const j = await politeRequest(ctx, SPARQL_URL, {
+    method: 'POST',
+    headers: { 'Accept': 'application/sparql-results+json', 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ query }),
+  }, r => r.json());
+  return (j.results && j.results.bindings) || [];
+}
+async function lookup(ctx, kind, label, match, limit) {
+  const p = new URLSearchParams({ label, match, limit: String(limit) });
+  const j = await politeRequest(ctx, LOOKUP_URL + kind + '?' + p, {}, r => r.json());
+  return Array.isArray(j) ? j : [];
+}
+
+// ----- Finding the heading -----
+async function getHeading(ctx, uid) {
+  const rows = await sparql(ctx, headingQuery(uid));
+  if (!rows.length) return null;
+  const trees = [...new Set(rows.map(r => r.tn && stripTn(r.tn.value)).filter(Boolean))].sort();
+  return { uid, label: rows[0].l.value, trees };
+}
+// -> {status:'ok', heading} | {status:'choose', candidates:[{uid,label,via}], note} | {status:'none'} | {status:'unsupported', message}
+async function findHeading(ctx, input) {
+  const p = parseInput(input);
+  if (p.kind === 'empty') return { status: 'none' };
+  if (p.kind === 'unsupported') return { status: 'unsupported', message: p.message };
+  if (p.kind === 'uid') { const h = await getHeading(ctx, p.uid); return h ? { status: 'ok', heading: h } : { status: 'none' }; }
+  const exact = (await lookup(ctx, 'descriptor', p.label, 'exact', 10)).filter(r => UID_RE.test(tail(r.resource)));
+  if (exact.length === 1) { const h = await getHeading(ctx, tail(exact[0].resource)); if (h) return { status: 'ok', heading: h }; }
+  if (exact.length > 1) return { status: 'choose', candidates: exact.map(r => ({ uid: tail(r.resource), label: r.label, via: '' })), note: '' };
+  // Not a heading name: maybe an Entry Term of a heading
+  const terms = (await lookup(ctx, 'term', p.label, 'exact', 10)).map(r => tail(r.resource)).filter(t => /^T\d{3,9}$/.test(t));
+  if (terms.length) {
+    const rows = await sparql(ctx, termToHeadingQuery(terms));
+    const seen = new Map(rows.map(r => [tail(r.d.value), r.l.value]));
+    if (seen.size) return { status: 'choose', note: `"${p.label}" is an Entry Term, not a heading. It belongs to:`, candidates: [...seen].map(([uid, label]) => ({ uid, label, via: 'entry' })) };
+  }
+  const part = (await lookup(ctx, 'descriptor', p.label, 'contains', 40)).filter(r => UID_RE.test(tail(r.resource)));
+  if (!part.length) return { status: 'none' };
+  const q = p.label.toLowerCase();
+  part.sort((a, b) => (b.label.toLowerCase().startsWith(q) - a.label.toLowerCase().startsWith(q)) || a.label.localeCompare(b.label));
+  return { status: 'choose', note: `No heading is called "${p.label}". Headings containing it:`, candidates: part.map(r => ({ uid: tail(r.resource), label: r.label, via: '' })) };
+}
+
+// ----- Tree -----
+// rows: [{uid,label,tn}] from treeQuery. Returns {trees:[{tn, category, chain:[node], node}], byTn}
+// node: {tn, uid, label, children:[node], count} where count = number of narrower nodes below.
+function buildForest(heading, rows) {
+  const byTn = new Map();
+  for (const r of rows) byTn.set(r.tn, { tn: r.tn, uid: r.uid, label: r.label, children: [], count: 0 });
+  for (const n of byTn.values()) { const par = byTn.get(parentTn(n.tn)); if (par) par.children.push(n); }
+  const cmp = (a, b) => a.label.localeCompare(b.label, 'en', { sensitivity: 'base' }) || a.tn.localeCompare(b.tn);
+  const count = n => { n.children.sort(cmp); n.count = n.children.reduce((s, c) => s + 1 + count(c), 0); return n.count; };
+  const trees = heading.trees.map(tn => {
+    const node = byTn.get(tn) || { tn, uid: heading.uid, label: heading.label, children: [], count: 0 };
+    count(node);
+    const chain = ancestorsOf(tn).map(a => byTn.get(a) || { tn: a, uid: '', label: a, children: [], count: 0 });
+    return { tn, category: tn[0], chain, node };
+  });
+  return { trees, byTn };
+}
+async function fetchForest(ctx, heading) {
+  if (!heading.trees.length) return buildForest(heading, []);
+  const rows = (await sparql(ctx, treeQuery(heading.trees))).map(r => ({ uid: tail(r.d.value), label: r.l.value, tn: stripTn(r.tn.value) }));
+  return buildForest(heading, rows);
+}
+// Unique heading IDs to search. scope 'heading' = only the entered heading; 'tree' = plus all narrower headings,
+// minus every branch whose tree number is in `off`.
+function selectedUids(heading, forest, scope, off) {
+  const set = new Set([heading.uid]);
+  if (scope !== 'tree') return [...set];
+  const walk = nodes => { for (const n of nodes) { if (off && off.has(n.tn)) continue; set.add(n.uid); walk(n.children); } };
+  for (const t of forest.trees) walk(t.node.children);
+  return [...set];
+}
+
+// ----- Entry Terms -----
+// Query rows -> records [{uid, heading, term, kind}] with kind 'heading' | 'entry' | 'variant'.
+//   heading = preferred label of the heading's preferred term; entry = preferred label of any other term;
+//   variant = lexical variant (altLabel) of any term. This is the same set the NLM E-utilities return as DS_MeshTerms.
+function parseTermRows(bindings) {
+  const out = [];
+  for (const b of bindings) {
+    const isAlt = tail(b.p.value) === 'altLabel';
+    const isPref = !!(b.pt && b.t && tail(b.pt.value) === tail(b.t.value));
+    out.push({ uid: tail(b.d.value), heading: b.hl.value, term: b.l.value.trim(), kind: isAlt ? 'variant' : isPref ? 'heading' : 'entry' });
+  }
+  return out;
+}
+// cache: Map uid -> records[]. Fetches what is missing. Returns {failed:Set(uid), cancelled}
+async function fetchTerms(ctx, uids, cache, onProgress) {
+  const todo = uids.filter(u => !cache.has(u));
+  const failed = new Set();
+  let done = 0, cancelled = false;
+  onProgress && onProgress(done, todo.length);
+  for (let i = 0; i < todo.length; i += CHUNK) {
+    const list = todo.slice(i, i + CHUNK);
+    try {
+      const recs = parseTermRows(await sparql(ctx, termsQuery(list)));
+      const by = new Map(list.map(u => [u, []]));
+      for (const r of recs) if (by.has(r.uid)) by.get(r.uid).push(r);
+      for (const [u, rs] of by) cache.set(u, rs);
+    } catch (e) {
+      if (e.name === 'AbortError') { cancelled = true; break; }
+      list.forEach(u => failed.add(u)); failed.message = e.message;
+    }
+    done += list.length;
+    onProgress && onProgress(done, todo.length);
+  }
+  return { failed, cancelled };
+}
+const KIND_LABEL = { heading: 'MeSH heading', entry: 'Entry Term', variant: 'lexical variant' };
+// opts: {heading, variants, noCommas, sort}. Returns {records, terms, groups}
+//   records: unique (term, heading, kind) rows; terms: unique term strings (case-insensitive); groups: [{term, kinds[], headings[{uid,label}]}]
+function assembleTerms(uids, cache, o) {
+  const records = [], seen = new Set();
+  for (const u of uids) for (const r of cache.get(u) || []) {
+    if (r.kind === 'heading' && !o.heading) continue;
+    if (r.kind === 'variant' && !o.variants) continue;
+    if (o.noCommas && r.term.includes(',')) continue;
+    if (!r.term) continue;
+    const k = r.term.toLowerCase() + '|' + r.uid + '|' + r.kind;
+    if (!seen.has(k)) { seen.add(k); records.push(r); }
+  }
+  const groups = new Map();
+  for (const r of records) {
+    const k = r.term.toLowerCase();
+    let g = groups.get(k); if (!g) groups.set(k, g = { term: r.term, kinds: [], headings: [] });
+    if (!g.kinds.includes(r.kind)) g.kinds.push(r.kind);
+    if (!g.headings.some(h => h.uid === r.uid)) g.headings.push({ uid: r.uid, label: r.heading });
+  }
+  let list = [...groups.values()];
+  if (o.sort) list.sort((a, b) => a.term.localeCompare(b.term, 'en', { sensitivity: 'base' }) || a.term.localeCompare(b.term));
+  return { records, terms: list.map(g => g.term), groups: list };
+}
+function formatList(terms, fmt) {
+  if (fmt === 'or') return terms.map(t => '"' + t.replace(/"/g, '') + '"').join(' OR ');
+  return terms.join('\n');
+}
+const csvCell = s => /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+function toCsv(records, terms) {
+  const order = new Map(terms.map((t, i) => [t.toLowerCase(), i]));
+  const rows = [...records].sort((a, b) => order.get(a.term.toLowerCase()) - order.get(b.term.toLowerCase()));
+  return ['term,type,mesh_heading,mesh_uid', ...rows.map(r => [csvCell(r.term), KIND_LABEL[r.kind], csvCell(r.heading), r.uid].join(','))].join('\n') + '\n';
+}
+// </core>
+
+// ---------- UI ----------
+if (typeof document !== 'undefined') (() => {
+  const $ = id => document.getElementById(id);
+  const termCache = new Map();
+  let heading = null, forest = null, scope = 'tree', off = new Set(), open = new Set();
+  let controller = null, view = null, lastUids = [];
+  const MAX_ROWS = 3000;
+
+  const busy = on => { $('find').disabled = on; $('go').disabled = on; $('cancel').disabled = !on; };
+  const meshLink = (uid, label) => {
+    const a = document.createElement('a'); a.textContent = label; a.target = '_blank'; a.rel = 'noopener';
+    a.href = 'https://meshb.nlm.nih.gov/record/ui?ui=' + encodeURIComponent(uid); return a;
+  };
+
+  // ----- Step 1 -----
+  async function find(input) {
+    if (controller) return;
+    $('cands').hidden = true; $('cands').textContent = '';
+    const p = parseInput(input);
+    if (p.kind === 'empty') { $('findMsg').textContent = 'Please enter a MeSH heading.'; return; }
+    controller = new AbortController(); busy(true);
+    $('findMsg').textContent = 'Searching MeSH…';
+    try {
+      const r = await findHeading(newCtx(controller.signal, n => { $('findMsg').textContent = n; }), input);
+      if (r.status === 'ok') { $('findMsg').textContent = ''; await chooseHeading(r.heading); }
+      else if (r.status === 'choose') showCandidates(r);
+      else if (r.status === 'unsupported') $('findMsg').textContent = r.message;
+      else { $('findMsg').textContent = 'No MeSH main heading or Entry Term matches that. Check the spelling, or try part of the name.'; $('s2').hidden = true; $('results').hidden = true; }
+    } catch (e) {
+      $('findMsg').textContent = e.name === 'AbortError' ? 'Cancelled.' : 'The MeSH service could not be reached (' + e.message + '). Please try again later.';
+    }
+    controller = null; busy(false);
+  }
+  function showCandidates(r) {
+    $('findMsg').textContent = r.note || 'Several headings match. Pick one:';
+    const box = $('cands'); box.hidden = false;
+    for (const c of r.candidates) {
+      const b = document.createElement('button'); b.type = 'button';
+      const l = document.createElement('span'); l.textContent = c.label;
+      const u = document.createElement('span'); u.className = 'uid'; u.textContent = c.uid;
+      b.append(l, u);
+      b.onclick = async () => {
+        if (controller) return;
+        controller = new AbortController(); busy(true); box.hidden = true; $('findMsg').textContent = 'Loading…';
+        try { const h = await getHeading(newCtx(controller.signal), c.uid); $('findMsg').textContent = ''; if (h) await chooseHeading(h); else $('findMsg').textContent = 'That heading could not be loaded.'; }
+        catch (e) { $('findMsg').textContent = e.name === 'AbortError' ? 'Cancelled.' : 'The MeSH service could not be reached (' + e.message + ').'; }
+        controller = null; busy(false);
+      };
+      box.append(b);
+    }
+  }
+
+  // ----- Step 2 -----
+  async function chooseHeading(h) {
+    $('findMsg').textContent = 'Loading the tree…';
+    const f = await fetchForest(newCtx(controller && controller.signal), h);
+    heading = h; forest = f; off = new Set(); open = new Set(f.trees.map(t => t.tn));
+    $('q').value = h.label; $('findMsg').textContent = '';
+    $('results').hidden = true; view = null;
+    $('hname').textContent = ''; $('hname').append(meshLink(h.uid, h.label));
+    document.querySelectorAll('.hn').forEach(e => { e.textContent = h.label; });
+    const total = new Set(f.trees.flatMap(t => descendants(t.node).map(n => n.uid))).size;
+    $('treeInfo').textContent = h.trees.length
+      ? `${h.label} (${h.uid}) has ${h.trees.length} tree number${h.trees.length === 1 ? '' : 's'}, so it appears in ${h.trees.length} place${h.trees.length === 1 ? '' : 's'} in MeSH. ${total ? total + ' narrower heading' + (total === 1 ? '' : 's') + ' lie below it.' : 'It has no narrower headings.'}`
+      : `${h.label} (${h.uid}) is not part of any MeSH tree, so it has no narrower headings. Only the heading itself can be searched.`;
+    const hasKids = total > 0;
+    $('treeTools').hidden = !hasKids;
+    document.querySelector('input[name=scope][value=tree]').disabled = !hasKids;
+    scope = hasKids ? 'tree' : 'heading';
+    document.querySelector(`input[name=scope][value=${scope}]`).checked = true;
+    $('s2').hidden = false;
+    renderTrees(); updateSelection();
+    $('s2').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  const descendants = n => n.children.flatMap(c => [c, ...descendants(c)]);
+
+  function renderTrees() {
+    const host = $('trees'); host.textContent = '';
+    if (!forest.trees.length) return;
+    for (const t of forest.trees) {
+      const box = document.createElement('div'); box.className = 'tree';
+      const head = document.createElement('div'); head.className = 'treehead';
+      head.textContent = `Tree number ${t.tn}`; box.append(head);
+      const root = document.createElement('ul');
+      // category > ancestors > heading
+      let ul = root;
+      const cat = document.createElement('li');
+      cat.append(nodeRow({ code: t.category, label: CATEGORIES[t.category] || t.category, plain: true }));
+      ul.append(cat); ul = document.createElement('ul'); cat.append(ul);
+      for (const a of t.chain) {
+        const li = document.createElement('li');
+        li.append(nodeRow({ code: a.tn, label: a.label, uid: a.uid }));
+        ul.append(li); ul = document.createElement('ul'); li.append(ul);
+      }
+      ul.append(nodeLi(t.node, true));
+      box.append(root); host.append(box);
+    }
+    refreshOff();
+  }
+  function nodeRow(o) {
+    const row = document.createElement('div'); row.className = 'node' + (o.focus ? ' focus' : '');
+    const gap = document.createElement('span'); gap.className = 'gap'; row.append(gap);
+    const code = document.createElement('span'); code.className = 'code'; code.textContent = o.code; row.append(code);
+    if (o.plain || !o.uid) { const s = document.createElement('span'); s.textContent = o.label; row.append(s); }
+    else row.append(meshLink(o.uid, o.label));
+    return row;
+  }
+  // One <li> per tree node; children are only built when the node is open (keeps big branches fast).
+  function nodeLi(n, isFocus) {
+    const li = document.createElement('li'); li.dataset.tn = n.tn;
+    const row = document.createElement('div'); row.className = 'node' + (isFocus ? ' focus' : '');
+    if (n.children.length) {
+      const tog = document.createElement('button'); tog.type = 'button'; tog.className = 'tog'; tog.dataset.act = 'tog';
+      tog.textContent = open.has(n.tn) ? '▾' : '▸'; tog.title = open.has(n.tn) ? 'Collapse' : 'Expand'; row.append(tog);
+    } else { const g = document.createElement('span'); g.className = 'gap'; row.append(g); }
+    if (!isFocus) { const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'sel'; cb.checked = !off.has(n.tn); cb.dataset.act = 'sel'; cb.title = 'Include this heading and everything below it'; row.append(cb); }
+    const code = document.createElement('span'); code.className = 'code'; code.textContent = n.tn; row.append(code);
+    row.append(meshLink(n.uid, n.label));
+    if (n.count) { const c = document.createElement('span'); c.className = 'n'; c.textContent = `(${n.count})`; c.title = n.count + ' narrower heading' + (n.count === 1 ? '' : 's') + ' below'; row.append(c); }
+    if (isFocus) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = 'your heading'; row.append(b); }
+    li.append(row);
+    if (open.has(n.tn) && n.children.length) li.append(childList(n));
+    return li;
+  }
+  function childList(n) {
+    const ul = document.createElement('ul');
+    for (const c of n.children) ul.append(nodeLi(c, false));
+    return ul;
+  }
+  // Re-applies "excluded" styling: a ticked-off branch, and everything below it, is dimmed and cannot be changed.
+  function refreshOff() {
+    const walk = (li, parentOff) => {
+      const n = forest.byTn.get(li.dataset.tn);
+      const isFocus = li.firstChild.classList.contains('focus');
+      const me = parentOff || (!isFocus && off.has(li.dataset.tn));
+      li.classList.toggle('dim', !!me);
+      const cb = li.firstChild.querySelector('input.sel');
+      if (cb) { cb.disabled = parentOff; cb.checked = !off.has(li.dataset.tn); }
+      const sub = li.querySelector(':scope > ul');
+      if (sub) for (const c of sub.children) walk(c, isFocus ? scope === 'heading' : me);
+    };
+    document.querySelectorAll('#trees .tree').forEach(box => {
+      const f = box.querySelector('.node.focus'); if (f) walk(f.parentElement, false);
+    });
+  }
+  function toggleOpen(li) {
+    const n = forest.byTn.get(li.dataset.tn) || forest.trees.map(t => t.node).find(x => x.tn === li.dataset.tn);
+    const sub = li.querySelector(':scope > ul');
+    const tog = li.firstChild.querySelector('.tog');
+    if (sub) { sub.remove(); open.delete(n.tn); tog.textContent = '▸'; tog.title = 'Expand'; }
+    else { open.add(n.tn); li.append(childList(n)); tog.textContent = '▾'; tog.title = 'Collapse'; refreshOff(); }
+  }
+  $('trees').addEventListener('click', e => {
+    const t = e.target.closest('[data-act]'); if (!t) return;
+    const li = t.closest('li');
+    if (t.dataset.act === 'tog') toggleOpen(li);
+    else if (t.dataset.act === 'sel') { if (t.checked) off.delete(li.dataset.tn); else off.add(li.dataset.tn); refreshOff(); updateSelection(); }
+  });
+  $('expandAll').onclick = () => { const add = n => { if (n.children.length) open.add(n.tn); n.children.forEach(add); }; forest.trees.forEach(t => add(t.node)); renderTrees(); };
+  $('collapseAll').onclick = () => { open = new Set(); renderTrees(); };
+
+  function currentUids() { return selectedUids(heading, forest, scope, off); }
+  function updateSelection() {
+    const uids = currentUids(), n = uids.length;
+    const missing = uids.filter(u => !termCache.has(u)).length;
+    const req = Math.ceil(missing / CHUNK);
+    let txt;
+    if (scope === 'heading') txt = 'Only the heading itself will be searched.';
+    else txt = `${n} heading${n === 1 ? '' : 's'} will be searched: ${heading.label} and ${n - 1} narrower heading${n - 1 === 1 ? '' : 's'}${off.size ? ' (after your exclusions)' : ''}.`;
+    $('scopeHint').textContent = scope === 'tree' ? 'Untick a branch in the tree to leave it and everything below it out.' : 'The tree above is shown for orientation only.';
+    $('plan').textContent = (scope === 'tree' ? txt + ' ' : '') + (req ? `≈ ${req} request${req === 1 ? '' : 's'}, about ${Math.ceil(req * 1.5)} s.` : 'Already in the cache, no new requests needed.');
+  }
+  document.querySelectorAll('input[name=scope]').forEach(r => r.addEventListener('change', () => { scope = r.value; refreshOff(); updateSelection(); }));
+
+  // ----- Step 3 -----
+  async function run() {
+    if (controller || !heading) return;
+    const uids = currentUids(); lastUids = uids;
+    controller = new AbortController(); busy(true); $('results').hidden = false;
+    $('msg').textContent = 'Working…'; $('bar').value = 0; $('bar').max = 1;
+    const t0 = Date.now();
+    const res = await fetchTerms(newCtx(controller.signal, n => { $('msg').textContent = n; }), uids, termCache, (d, n) => {
+      $('bar').max = Math.max(n, 1); $('bar').value = d; $('msg').textContent = n ? `${d} of ${n} headings processed` : 'Using cached results.';
+    });
+    view = { uids, failed: res.failed, cancelled: res.cancelled };
+    render();
+    $('msg').textContent = res.cancelled ? 'Cancelled. The result below is incomplete.' : `Finished in ${((Date.now() - t0) / 1000).toFixed(1)} s.`;
+    controller = null; busy(false); updateSelection();
+  }
+  const opts = () => ({ heading: $('oHeading').checked, variants: $('oVariants').checked, noCommas: $('oComma').checked, sort: $('oSort').checked });
+  function render() {
+    if (!view) return;
+    const a = assembleTerms(view.uids, termCache, opts());
+    const tb = $('tbody'); tb.textContent = '';
+    const frag = document.createDocumentFragment();
+    for (const g of a.groups.slice(0, MAX_ROWS)) {
+      const tr = document.createElement('tr');
+      const t1 = document.createElement('td'); t1.textContent = g.term;
+      const t2 = document.createElement('td'); t2.className = 'kind'; t2.textContent = g.kinds.map(k => KIND_LABEL[k]).join(', ');
+      const t3 = document.createElement('td');
+      g.headings.slice(0, 4).forEach((h, i) => { if (i) t3.append('; '); t3.append(meshLink(h.uid, h.label)); });
+      if (g.headings.length > 4) t3.append(` and ${g.headings.length - 4} more`);
+      tr.append(t1, t2, t3); frag.append(tr);
+    }
+    tb.append(frag);
+    $('tableNote').textContent = a.groups.length > MAX_ROWS ? `Showing the first ${MAX_ROWS} of ${a.groups.length} terms. The copied and downloaded files contain all of them.` : '';
+    const nFound = view.uids.filter(u => termCache.has(u)).length;
+    $('sTerms').textContent = `${a.terms.length} unique term${a.terms.length === 1 ? '' : 's'}`;
+    $('sHeads').textContent = `from ${nFound} heading${nFound === 1 ? '' : 's'}`;
+    const miss = view.uids.length - nFound;
+    $('sErr').textContent = miss ? `${miss} heading${miss === 1 ? '' : 's'} not retrieved` + (view.failed.size ? ' (errors)' : ' (cancelled)') : '';
+    $('retryBtn').hidden = !miss;
+    $('copyBtn').disabled = $('dlTxt').disabled = $('dlCsv').disabled = !a.terms.length;
+    view.a = a;
+  }
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const listText = () => formatList(view.a.terms, $('fmt').value) + ($('fmt').value === 'or' ? '' : '\n');
+  const slug = () => heading.label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || heading.uid;
+  const fileBase = () => `entry-terms-${slug()}${scope === 'tree' ? '-exploded' : ''}`;
+
+  ['oHeading', 'oVariants', 'oComma', 'oSort'].forEach(id => $(id).addEventListener('change', render));
+  $('go').onclick = run;
+  $('retryBtn').onclick = run; // cached headings are reused; only failed or cancelled ones hit the network
+  $('cancel').onclick = () => controller && controller.abort();
+  $('copyBtn').onclick = async () => { await navigator.clipboard.writeText(listText().trimEnd()); $('msg').textContent = `Copied ${view.a.terms.length} terms.`; };
+  $('dlTxt').onclick = () => download(fileBase() + '.txt', listText(), 'text/plain');
+  $('dlCsv').onclick = () => download(fileBase() + '.csv', toCsv(view.a.records, view.a.terms), 'text/csv');
+
+  $('find').onclick = () => find($('q').value);
+  $('q').addEventListener('keydown', e => { if (e.key === 'Enter') find($('q').value); });
+  $('clearBtn').onclick = () => { if (controller) controller.abort(); $('q').value = ''; $('findMsg').textContent = ''; $('cands').hidden = true; $('s2').hidden = true; $('results').hidden = true; heading = forest = view = null; $('q').focus(); };
+  window.__mesh = { find, run, state: () => ({ heading, forest, scope, off, view }) }; // handle for the headless tests
+
+  // Light/dark toggle: icon shows the theme you would switch to.
+  // Icons based on Lucide (sun; ISC licence; Copyright (c) 2026 Lucide Icons and Contributors) and
+  // Feather (moon; MIT licence; Copyright (c) 2013-2023 Cole Bemis). Full licence texts: THIRD_PARTY_NOTICES.md.
+  const SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const theme = () => document.documentElement.dataset.theme || (mq.matches ? 'dark' : 'light');
+  function paintThemeBtn() {
+    const dark = theme() === 'dark';
+    $('themeBtn').innerHTML = dark ? SUN : MOON;
+    $('themeBtn').title = $('themeBtn').ariaLabel = dark ? 'Switch to light theme' : 'Switch to dark theme';
+  }
+  $('themeBtn').onclick = () => {
+    const next = theme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('entry-term-collector-theme', next); } catch (e) {}
+    paintThemeBtn();
+  };
+  mq.addEventListener('change', paintThemeBtn);
+  paintThemeBtn();
+})();
+</script>
+</body>
+</html>
