@@ -9,8 +9,6 @@ Enter a MeSH heading (or its Unique ID, e.g. `D001249`). The tool shows every pl
 
 It returns the **Entry Terms**, the free-text synonyms that MeSH lists for each heading. They are useful as text words in a systematic-review search. The whole tool is a single HTML file; there is nothing to install and no server involved.
 
-Style and interface follow [UID Swap](https://github.com/Maelphes/uid-swap).
-
 ## How to use it
 
 1. Open `index.html` in a modern browser (or the hosted page, once published).
