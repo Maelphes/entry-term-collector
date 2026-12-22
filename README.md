@@ -44,6 +44,14 @@ Requests are sent one at a time with a pause, retried with back-off on HTTP 429/
 
 The heading you type is sent only to the NLM MeSH service. Nothing is stored except your light/dark choice. No analytics.
 
+## Security
+
+* The page is one HTML file with no third-party scripts, libraries or fonts.
+* A Content Security Policy (a `<meta>` tag at the top of the file) allows the page to connect only to `id.nlm.nih.gov`. Code that got into the page by mistake or attack could therefore not send your input to another server. Inline scripts are allowed because the tool is a single file, so the policy limits where data can go; it does not prevent injected code from running.
+* Every value that goes into a SPARQL query (Unique IDs, tree numbers, term IDs) is checked against a strict pattern first; the heading name you type is only sent as an encoded URL parameter. Links are built with URL-encoded values.
+* In the CSV download, a cell that starts with `=`, `+`, `-` or `@` gets a leading `'`, so a spreadsheet program shows it as text instead of running it as a formula.
+* Protect your GitHub account with two-factor authentication if you host your own copy.
+
 ## Credits
 
 * Idea and method: Helge Knüttel's shell script [`fetch_mesh_entry_terms`](https://github.com/knh11545/cli4es/blob/main/bin/fetch_mesh_entry_terms), presented in [*MeSH Entry Terms via API*](https://epub.uni-regensburg.de/74635/1/Helge_Knuettel_et-al_MeSH_EntryTerms_via_API.pdf) (Knüttel et al.). That script uses NCBI Entrez Direct; this tool uses the MeSH RDF service instead and contains no code from the script (the repository has no licence).

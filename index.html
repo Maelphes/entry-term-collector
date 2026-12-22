@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- Content Security Policy: the page may connect only to the MeSH service (id.nlm.nih.gov), so code that got in by mistake or attack could not send your input anywhere else. Inline scripts and styles are allowed because the tool is a single file; the policy limits where data can go, it does not stop injected code from running. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://id.nlm.nih.gov; base-uri 'none'; form-action 'none'">
   <title>Entry Term Collector: free-text synonyms from the MeSH thesaurus</title>
 
   <!-- Favicon: inline SVG data URI, so no extra file is needed -->
@@ -822,11 +825,16 @@
       if (fmt === 'or') return terms.map(t => '"' + t.replace(/"/g, '') + '"').join(' OR ');
       return terms.join('\n');
     }
-    const csvCell = s => /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    const csvCell = s => {
+      s = String(s);
+      // Spreadsheet programs run cells that start with = + - @ as formulas; a leading ' makes them plain text.
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
     function toCsv(records, terms) {
       const order = new Map(terms.map((t, i) => [t.toLowerCase(), i]));
       const rows = [...records].sort((a, b) => order.get(a.term.toLowerCase()) - order.get(b.term.toLowerCase()));
-      return ['term,type,mesh_heading,mesh_uid', ...rows.map(r => [csvCell(r.term), KIND_LABEL[r.kind], csvCell(r.heading), r.uid].join(','))].join('\n') + '\n';
+      return ['term,type,mesh_heading,mesh_uid', ...rows.map(r => [csvCell(r.term), csvCell(KIND_LABEL[r.kind]), csvCell(r.heading), csvCell(r.uid)].join(','))].join('\n') + '\n';
     }
     // </core>
 
