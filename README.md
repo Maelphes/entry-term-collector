@@ -52,7 +52,8 @@ The heading you type is sent only to the NLM MeSH service. Nothing is stored exc
 
 ## Credits
 
-* Idea and method: Helge Knüttel's shell script [`fetch_mesh_entry_terms`](https://github.com/knh11545/cli4es/blob/main/bin/fetch_mesh_entry_terms), presented in [*MeSH Entry Terms via API*](https://epub.uni-regensburg.de/74635/1/Helge_Knuettel_et-al_MeSH_EntryTerms_via_API.pdf) (Knüttel et al.). That script uses NCBI Entrez Direct; this tool uses the MeSH RDF service instead and contains no code from the script (the repository has no licence).
+* Idea and method: Helge Knüttel's shell script [`fetch_mesh_entry_terms`](https://github.com/knh11545/cli4es/blob/main/bin/fetch_mesh_entry_terms). That script uses NCBI Entrez Direct; this tool uses the MeSH RDF service instead and contains no code from the script (the repository has no licence).
+* Source of the idea: Knüttel, Helge; Hausner, Elke; Kapp, Claudia (2024) Automating search term identification with MeSH entry terms via API. In: EAHIL 2024 Conference, June 11-14, 2024, Riga, Latvia. doi: [10.5283/epub.74635](https://doi.org/10.5283/epub.74635)
 * Theme icons: Lucide (ISC) and Feather (MIT), see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). The logo is original.
 
 ## Disclaimer
