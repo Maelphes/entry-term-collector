@@ -12,10 +12,10 @@ It returns the **Entry Terms**, the free-text synonyms that MeSH lists for each 
 ## How to use it
 
 1. Open `index.html` in a modern browser (or the hosted page, once published).
-2. Type a heading name or Unique ID and click *Find heading*. If the text is an Entry Term (e.g. "Heart Attack") or only part of a name, you get a short list to pick from.
-3. Check the tree(s). Choose *exploded tree* or *only the heading*. Untick branches you do not want.
-4. Choose options (heading names, lexical variants, terms with commas, sorting) and click *Get Entry Terms*.
-5. Copy the list, or download it as `.txt` or as a `.csv` that shows which heading each term came from. The list can be one term per line, or `"quoted" terms joined with OR`.
+2. Type a heading name or Unique ID and click *Find heading*. If the text is an Entry Term (e.g. "Heart Attack") or only part of a name, you get a short list to pick from. While you type, headings are also suggested (see [Suggestions while typing](#suggestions-while-typing)).
+3. Check the tree(s). Choose *exploded tree* or *only the heading*. Untick branches you do not want, or use *Select all* / *Deselect all* above each tree. A heading that also appears in another tree stays selected through that tree.
+4. Click *Get Entry Terms*. Everything is retrieved once.
+5. Shape the list with the options above the result: heading names, lexical variants, terms with commas (off by default, so the list is comma-free), sorting. They only filter what was already retrieved, so they send no further requests. Then copy the list, or download it as `.txt` or as a `.csv` that shows which heading each term came from. The list can be one term per line, or `"quoted" terms joined with OR`.
 
 ## How it works
 
@@ -28,19 +28,39 @@ The page talks directly to the public MeSH RDF service of the NLM (`id.nlm.nih.g
 
 For the tested headings (Asthma, Lung Diseases, Obstructive, Diabetes Mellitus, Type 2, Hepatitis) the exploded result is identical to what the E-utilities route (`esearch` with `[TN]` truncation, then `esummary` `DS_MeshTerms`) returns.
 
+## Suggestions while typing
+
+From 4 characters on, and after you pause for half a second, the tool suggests headings that have a word starting with what you typed ("osteo" suggests Osteoarthritis, Osteoblasts, Mandibular Osteotomy, …). Pick one with the mouse, or with the arrow keys and Enter, to go straight to its tree. Suggestions cover main headings only; Entry Terms are searched when you press *Find heading*. They can be switched off with the checkbox under the input field.
+
+They are designed to need very few requests:
+
+* nothing is sent below 4 characters, for Unique IDs and links, for pasted text, or while the browser tab is hidden
+* one request after you pause; typing on cancels the pending or running request
+* up to 50 matches per request. If that list is complete, longer single-word input ("arthr" → "arthro") is filtered from memory, and retyped or deleted text reuses earlier answers
+* a picked suggestion already carries its Unique ID, so loading it takes only the two tree queries, and *Find heading* on a name already seen skips the exact-name lookup
+* one attempt only, no retries: if the service does not answer, no suggestions are shown
+
+The MeSH service matches at the start of a word, ignores case, and needs whole words in the right order for several words. It does not correct typos ("osteoartritis" finds nothing).
+
 ## Etiquette
 
-Requests are sent one at a time with a pause, retried with back-off on HTTP 429/5xx or time-outs, and never run in parallel. Headings whose requests fail are reported, not silently dropped (*Retry failed*).
+NLM's [Acceptable Use Policy](https://hhs.github.io/meshrdf/acceptable-use-policy) for the SPARQL endpoint allows at most **500 requests per minute per IP address**; above that, service is refused for 30 seconds. The endpoint also returns **at most 1,000 rows per request**.
+
+* Requests are sent one at a time with a pause of 400 ms, so at most 150 per minute, which is 30 % of the limit. Many people behind one shared IP address (a university network) share that limit.
+* Answers of 1,000 rows or more are fetched page by page (`limit`/`offset`, with `ORDER BY`), so large branches are not cut off silently.
+* On HTTP 429 or 503 the tool waits at least 31 seconds, honours `Retry-After`, and retries with back-off for other temporary errors (5xx, time-outs). Headings whose requests kept failing are reported, not silently dropped (*Retry failed*).
+* Entry Terms are fetched for up to 70 headings per request; everything is cached for the session.
 
 ## Limitations
 
 * Main headings (descriptors) only. Qualifiers (`Q…`) and Supplementary Concept Records (`C…`) are not supported.
-* Entry Terms come from the current MeSH release served by the NLM; the service may lag behind the yearly update.
+* Entry Terms come from the current MeSH release served by the NLM; the service may lag behind the yearly update, or differ from other NLM services in spelling corrections.
+* Withdrawn content (labels starting with `[OBSOLETE]`) is left out, and only English labels are used (some headings carry translated labels).
 * Very large branches (thousands of headings) need many requests; the plan line shows the estimate before you start.
 
 ## Privacy
 
-The heading you type is sent only to the NLM MeSH service. Nothing is stored except your light/dark choice. No analytics.
+The heading you type, and with suggestions switched on the partial text after 4 characters and a pause, is sent only to the NLM MeSH service. Nothing is stored except your light/dark choice. No analytics.
 
 ## Security
 

@@ -229,9 +229,6 @@
     .ok {
       color: var(--ok);
     }
-    .warn {
-      color: var(--warn);
-    }
     .bad {
       color: var(--bad);
     }
@@ -282,16 +279,6 @@
       margin-top: 8px;
       min-height: 1.4em;
     }
-    .tag {
-      font-size: 11px;
-      color: var(--muted);
-      border: 1px solid var(--line);
-      border-radius: 4px;
-      padding: 0 4px;
-      margin-right: 6px;
-      text-transform: uppercase;
-      white-space: nowrap;
-    }
 
     /* ===== This tool only ===== */
     fieldset {
@@ -308,14 +295,59 @@
       display: flex;
       margin: 4px 0;
     }
-    .opts {
-      display: grid;
-      grid-template-columns: repeat(auto-fit,minmax(260px,1fr));
-      gap: 2px 16px;
-      margin-top: 10px;
+    /* Toggle "chips" for the list options: as wide as their text, wrapping onto the next line when needed */
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
     }
-    .opts label.inline {
-      align-items: flex-start;
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      padding: 3px 12px 3px 9px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--bg);
+      font-weight: 400;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chip input {
+      margin: 0;
+    }
+    .chip:has(input:checked) {
+      border-color: var(--accent);
+      background: var(--hl);
+    }
+    .chip:has(input:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    h3 {
+      font-size: .95rem;
+      margin: 0 0 8px;
+    }
+    hr.sep {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 18px 0 14px;
+    }
+    /* Export: format selector and buttons in one row */
+    .export {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 16px;
+      align-items: flex-end;
+    }
+    .export select {
+      width: auto;
+      min-width: 220px;
+    }
+    .export .actions {
+      margin-top: 0;
     }
 
     /* ----- candidate list ----- */
@@ -338,6 +370,49 @@
       color: var(--muted);
     }
 
+    /* ----- suggestions while typing ----- */
+    .combo {
+      position: relative;
+    }
+    .sugg {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      z-index: 10;
+      margin-top: 2px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,.18);
+      max-height: 340px;
+      overflow: auto;
+    }
+    .sugg [role=option] {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+    .sugg [role=option].active,
+    .sugg [role=option]:hover {
+      background: var(--hl);
+    }
+    .sugg .uid {
+      font: 12px ui-monospace,Consolas,monospace;
+      color: var(--muted);
+      flex: none;
+    }
+    .sugg .note {
+      padding: 6px 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .sugg [role=option] + .note {
+      border-top: 1px solid var(--line);
+    }
+
     /* ----- tree ----- */
     .tree {
       border: 1px solid var(--line);
@@ -347,6 +422,10 @@
       overflow-x: auto;
     }
     .treehead {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
       font-size: 13px;
       color: var(--muted);
       margin-bottom: 4px;
@@ -403,9 +482,6 @@
     li.dim > .node a {
       text-decoration: line-through;
     }
-    li.nosel > .node {
-      opacity: .45;
-    }
     .badge {
       font-size: 11px;
       color: var(--accent);
@@ -413,9 +489,6 @@
       border-radius: 4px;
       padding: 0 4px;
       font-weight: 600;
-    }
-    .t-ok {
-      color: var(--ok);
     }
     td.kind {
       color: var(--muted);
@@ -469,8 +542,15 @@
     <section id="s1">
       <h2>1. MeSH heading</h2>
       <label for="q">Heading name or MeSH Unique ID</label>
-      <input type="text" id="q" placeholder="e.g. Asthma, or D001249" autocomplete="off" spellcheck="false">
-      <div class="hint">Main headings (descriptors) only. An Entry Term such as "Heart Attack" also works: the tool then shows the heading it belongs to. A MeSH Browser link is accepted, too.</div>
+      <div class="combo">
+        <input type="text" id="q" placeholder="e.g. Asthma, osteo…, or D001249" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugg">
+        <!-- Heading suggestions, filled in by the script while you type -->
+        <div id="sugg" class="sugg" role="listbox" aria-label="Suggested headings" hidden></div>
+      </div>
+      <div class="hint">Main headings (descriptors) only. Part of a name is enough: matches at the start of a word are suggested. An Entry Term such as "Heart Attack" also works when you press <i>Find heading</i>: the tool then shows the heading it belongs to. A MeSH Browser link is accepted, too.</div>
+      <div class="actions" style="margin-top:8px">
+        <label class="inline"><input type="checkbox" id="oSuggest" checked> <span>Suggest headings while typing (from 4 characters, one request after you pause for half a second)</span></label>
+      </div>
       <div class="actions">
         <button id="find" class="primary" type="button">Find heading</button>
         <button id="clearBtn" type="button">Clear</button>
@@ -487,7 +567,6 @@
       <div class="actions" id="treeTools">
         <button id="expandAll" class="small" type="button">Expand all</button>
         <button id="collapseAll" class="small" type="button">Collapse all</button>
-        <span class="hint" id="treeToolsHint"></span>
       </div>
       <!-- The MeSH tree(s) of the heading, drawn by the script -->
       <div id="trees"></div>
@@ -499,14 +578,6 @@
         <label class="inline"><input type="radio" name="scope" value="heading"> <span>Only the heading <b class="hn"></b></span></label>
         <div class="hint" id="scopeHint"></div>
       </fieldset>
-
-      <!-- Options for the list of Entry Terms -->
-      <div class="opts">
-        <label class="inline"><input type="checkbox" id="oHeading" checked> <span>Include the heading names themselves</span></label>
-        <label class="inline"><input type="checkbox" id="oVariants" checked> <span>Include lexical variants (e.g. plural forms such as "Asthmas")</span></label>
-        <label class="inline"><input type="checkbox" id="oComma"> <span>Leave out terms that contain a comma (mostly inverted forms; careful with chemical names)</span></label>
-        <label class="inline"><input type="checkbox" id="oSort" checked> <span>Sort and deduplicate the list</span></label>
-      </div>
 
       <div class="actions">
         <button id="go" class="primary" type="button">Get Entry Terms</button>
@@ -531,35 +602,50 @@
       <!-- Progress and status -->
       <progress id="bar" value="0" max="1"></progress>
       <div id="msg" class="hint msg" role="status"></div>
-      <div class="stats"><span class="ok" id="sTerms"></span><span id="sHeads"></span><span class="bad" id="sErr"></span></div>
-      <!-- Output format of the copied or downloaded list -->
-      <div class="row" style="margin-top:0">
-        <div>
-          <label for="fmt">List format</label>
-          <select id="fmt">
-            <option value="lines">One term per line</option>
-            <option value="or">"Quoted" terms joined with OR</option>
-          </select>
-          <div class="hint">Controls the copied or downloaded list.</div>
-        </div>
+      <div class="stats">
+        <span class="ok" id="sTerms"></span><span id="sHeads"></span><span class="bad" id="sErr"></span>
+        <button id="retryBtn" class="small" type="button" hidden>Retry failed</button>
       </div>
-      <div class="actions">
-        <button id="copyBtn" type="button">Copy list</button>
-        <button id="dlTxt" type="button">Download list (.txt)</button>
-        <button id="dlCsv" type="button">Download table (.csv)</button>
-        <button id="retryBtn" type="button" hidden>Retry failed</button>
+      <!-- What the list contains. Everything is retrieved once; these options only filter the retrieved terms in the browser,
+           so changing them never sends a request. -->
+      <h3 id="listOptions">List contents</h3>
+      <div class="chips" role="group" aria-labelledby="listOptions">
+        <label class="chip" title="The MeSH heading names themselves"><input type="checkbox" id="oHeading" checked> Heading names</label>
+        <label class="chip" title="Plural forms and other spelling variants of a term, e.g. &quot;Asthmas&quot;"><input type="checkbox" id="oVariants" checked> Lexical variants</label>
+        <label class="chip" title="Mostly inverted forms such as &quot;Asthma, Bronchial&quot;. In chemical names the comma belongs to the name."><input type="checkbox" id="oComma"> Terms with commas</label>
+        <label class="chip" title="Alphabetical order, each term once (upper/lower case ignored)"><input type="checkbox" id="oSort" checked> Sort &amp; deduplicate</label>
       </div>
+      <div class="hint">Lexical variants are e.g. plural forms ("Asthmas"). Terms with commas are mostly inverted forms ("Asthma, Bronchial"); in chemical names the comma belongs to the name.</div>
       <!-- Results table -->
       <div class="tablewrap"><table>
           <thead><tr><th>Term</th><th>Type</th><th>MeSH heading</th></tr></thead>
           <tbody id="tbody"></tbody>
       </table></div>
       <div class="hint" id="tableNote"></div>
+
+      <!-- Export: format of the copied or downloaded list, and the buttons -->
+      <hr class="sep">
+      <h3>Export</h3>
+      <div class="export">
+        <div>
+          <label for="fmt">List format</label>
+          <select id="fmt">
+            <option value="lines">One term per line</option>
+            <option value="or">"Quoted" terms joined with OR</option>
+          </select>
+        </div>
+        <div class="actions">
+          <button id="copyBtn" type="button">Copy list</button>
+          <button id="dlTxt" type="button">Download list (.txt)</button>
+          <button id="dlCsv" type="button">Download table (.csv)</button>
+        </div>
+      </div>
+      <div class="hint">The format applies to the copied and downloaded list; the table (.csv) always has one row per term and heading.</div>
     </section>
 
     <!-- ===== Footer: free-of-charge note, data handling, disclaimer, credits, source and licence links ===== -->
     <footer class="hint" style="text-align:center">
-      <p>Free, non-commercial tool with no server of its own and no analytics. The heading you enter is sent from your browser directly to the NLM MeSH service. Nothing is stored in your browser except your light/dark choice. The page itself is hosted by GitHub Pages, which may log visits.</p>
+      <p>Free, non-commercial tool with no server of its own and no analytics. The heading you enter is sent from your browser directly to the NLM MeSH service. If "Suggest headings while typing" is on, the partial text is sent as well, once you have typed at least 4 characters and paused; you can switch this off. Nothing is stored in your browser except your light/dark choice. The page itself is hosted by GitHub Pages, which may log visits.</p>
       <p>Independent tool, not affiliated with or endorsed by the U.S. National Library of Medicine (NLM). It only uses the public MeSH RDF/SPARQL service. MeSH is produced by the NLM.</p>
       <p>Idea and method inspired by Helge Knüttel's shell script <a href="https://github.com/knh11545/cli4es/blob/main/bin/fetch_mesh_entry_terms" target="_blank" rel="noopener"><code>fetch_mesh_entry_terms</code></a>. No code from the script is used.</p>
       <p>Source of the idea: Knüttel, Helge; Hausner, Elke; Kapp, Claudia (2024) Automating search term identification with MeSH entry terms via API. In: EAHIL 2024 Conference, June 11-14, 2024, Riga, Latvia. doi: <a href="https://doi.org/10.5283/epub.74635" target="_blank" rel="noopener">10.5283/epub.74635</a>.</p>
@@ -576,7 +662,8 @@
     const MESH = 'http://id.nlm.nih.gov/mesh/';
     const SPARQL_URL = 'https://id.nlm.nih.gov/mesh/sparql';
     const LOOKUP_URL = 'https://id.nlm.nih.gov/mesh/lookup/';
-    const CHUNK = 100;          // headings per Entry Term request
+    const CHUNK = 70;           // headings per Entry Term request (keeps most answers within one 1,000-row page)
+    const PAGE = 1000;          // the SPARQL endpoint returns at most 1,000 rows per request; larger answers must be paged
     const INTERVAL = 400;       // ms between requests
     const PREFIXES = 'PREFIX meshv: <http://id.nlm.nih.gov/mesh/vocab#>\nPREFIX mesh: <http://id.nlm.nih.gov/mesh/>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n';
     const CATEGORIES = {
@@ -587,6 +674,7 @@
       K: 'Humanities', L: 'Information Science', M: 'Named Groups', N: 'Health Care',
       V: 'Publication Characteristics', Z: 'Geographicals',
     };
+    // Waits ms milliseconds; rejects with an AbortError as soon as the signal is aborted (used for the pauses between requests).
     const sleep = (ms, signal) => new Promise((resolve, reject) => {
       if (signal && signal.aborted) return reject(new DOMException('Aborted', 'AbortError'));
       const t = setTimeout(resolve, ms);
@@ -604,7 +692,8 @@
       if (m) {
         const uid = m[1].toUpperCase();
         if (uid[0] === 'D') return { kind: 'uid', uid };
-        return { kind: 'unsupported', message: uid[0] === 'Q' ? 'Qualifiers (subheadings, Q…) have no tree of narrower headings here. Enter a main heading (D…) instead.' : 'Supplementary Concept Records (C…) are not part of the MeSH tree. Enter a main heading (D…) instead.' };
+        const what = uid[0] === 'Q' ? 'Qualifiers (subheadings, Q…) have no tree of narrower headings here.' : 'Supplementary Concept Records (C…) are not part of the MeSH tree.';
+        return { kind: 'unsupported', message: what + ' Enter a main heading (D…) instead.' };
       }
       return { kind: 'label', label: s };
     }
@@ -612,6 +701,7 @@
     // ----- Tree numbers -----
     const TN_RE = /^[A-Z]\d{2}(?:\.\d{2,4})*$/;
     const UID_RE = /^D\d{6,9}$/;
+    // Tree number of the parent: 'C08.381.495' -> 'C08.381'; '' for a top-level number such as 'C08'.
     const parentTn = tn => { const i = tn.lastIndexOf('.'); return i < 0 ? '' : tn.slice(0, i); };
     function ancestorsOf(tn) {                 // 'C08.381.495' -> ['C08', 'C08.381']
       const out = []; let p = parentTn(tn);
@@ -622,11 +712,18 @@
     // ----- SPARQL queries (everything interpolated is validated first) -----
     function headingQuery(uid) {
       if (!UID_RE.test(uid)) throw new Error('Invalid MeSH Unique ID: ' + uid);
-      return PREFIXES + `SELECT ?l ?tn WHERE { mesh:${uid} rdfs:label ?l . OPTIONAL { mesh:${uid} meshv:treeNumber ?t . BIND(STR(?t) AS ?tn) } }`;
+      return PREFIXES + `SELECT ?l ?tn WHERE { mesh:${uid} rdfs:label ?l . FILTER(LANG(?l) = "en") OPTIONAL { mesh:${uid} meshv:treeNumber ?t . BIND(STR(?t) AS ?tn) } }`;
     }
     function termToHeadingQuery(termIds) {
       for (const t of termIds) if (!/^T\d{3,9}$/.test(t)) throw new Error('Invalid term ID: ' + t);
-      return PREFIXES + `SELECT DISTINCT ?d ?l WHERE { VALUES ?t { ${termIds.map(t => 'mesh:' + t).join(' ')} } ?c meshv:term|meshv:preferredTerm ?t . ?d meshv:concept|meshv:preferredConcept ?c . ?d rdfs:label ?l . FILTER(STRSTARTS(STR(?d), "${MESH}D")) }`;
+      // Only unversioned heading URIs (.../mesh/D...): the default graph also holds the older MeSH years under .../mesh/<year>/...
+      return PREFIXES + `SELECT DISTINCT ?d ?l WHERE {
+        VALUES ?t { ${termIds.map(t => 'mesh:' + t).join(' ')} }
+        ?c meshv:term|meshv:preferredTerm ?t .
+        ?d meshv:concept|meshv:preferredConcept ?c .
+        ?d rdfs:label ?l .
+        FILTER(LANG(?l) = "en" && STRSTARTS(STR(?d), "${MESH}D"))
+      } ORDER BY ?d`;
     }
     // Headings at or above the given tree numbers (ancestors, for display) and all narrower headings (tree number starts with "<tn>.").
     function treeQuery(trees) {
@@ -637,13 +734,33 @@
         starts.push(`STRSTARTS(?tn, "${MESH}${t}.")`);
       }
       const list = [...anc].map(a => `"${MESH}${a}"`).join(', ');
-      return PREFIXES + `SELECT ?d ?l ?tn WHERE { ?d meshv:treeNumber ?t . ?d rdfs:label ?l . BIND(STR(?t) AS ?tn) FILTER(?tn IN (${list}) || ${starts.join(' || ')}) }`;
+      return PREFIXES + `SELECT ?d ?l ?tn WHERE {
+        ?d meshv:treeNumber ?t .
+        ?d rdfs:label ?l .
+        FILTER(LANG(?l) = "en")
+        BIND(STR(?t) AS ?tn)
+        FILTER(?tn IN (${list}) || ${starts.join(' || ')})
+      } ORDER BY ?tn ?d`;
     }
     function termsQuery(uids) {
       for (const u of uids) if (!UID_RE.test(u)) throw new Error('Invalid MeSH Unique ID: ' + u);
-      return PREFIXES + `SELECT ?d ?hl ?t ?pt ?p ?l WHERE { VALUES ?d { ${uids.map(u => 'mesh:' + u).join(' ')} } ?d rdfs:label ?hl . ?d meshv:concept|meshv:preferredConcept ?c . ?c meshv:term|meshv:preferredTerm ?t . OPTIONAL { ?d meshv:preferredTerm ?pt } VALUES ?p { meshv:prefLabel meshv:altLabel } ?t ?p ?l }`;
+      // Every term (?t) of every concept of each heading, with its preferred label and its lexical variants (?p). ?pt is the
+      // heading's own preferred term, so that the heading name can be told apart from the other Entry Terms.
+      return PREFIXES + `SELECT ?d ?hl ?t ?pt ?p ?l WHERE {
+        VALUES ?d { ${uids.map(u => 'mesh:' + u).join(' ')} }
+        ?d rdfs:label ?hl .
+        FILTER(LANG(?hl) = "en")
+        ?d meshv:concept|meshv:preferredConcept ?c .
+        ?c meshv:term|meshv:preferredTerm ?t .
+        OPTIONAL { ?d meshv:preferredTerm ?pt }
+        VALUES ?p { meshv:prefLabel meshv:altLabel }
+        ?t ?p ?l
+      } ORDER BY ?d ?t ?p ?l`;
     }
+    // Last part of a URI: 'http://id.nlm.nih.gov/mesh/D001249' -> 'D001249'.
     const tail = uri => String(uri || '').replace(/^.*[\/#]/, '');
+    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;   // plural(2, 'heading') -> '2 headings'
+    // Tree numbers arrive as URIs; this keeps only the number.
     const stripTn = s => String(s || '').replace(MESH, '');
 
     // ----- Polite HTTP -----
@@ -656,6 +773,9 @@
       catch (e) { if (timedOut) throw new RetryableError('time-out'); throw e; }
       finally { clearTimeout(t); if (signal) signal.removeEventListener('abort', onAbort); }
     }
+    // One HTTP request with the etiquette built in: a pause since the previous request (ctx.interval), a time-out, and up to 5 attempts
+    // with increasing waits for temporary errors (HTTP 429/5xx, network failure, time-out). parse(response) turns the answer into the result.
+    // A 429/503 waits at least 31 s, because NLM refuses service for 30 s after more than 500 requests per minute from one IP address.
     async function politeRequest(ctx, url, init, parse) {
       const MAX = 5;
       let lastErr;
@@ -670,6 +790,8 @@
           if (res.status === 429 || res.status >= 500) {
             const ra = parseInt(res.headers.get('Retry-After'), 10);
             if (ra > 0) backoff = Math.max(backoff, ra * 1000);
+            // NLM: above 500 requests per minute per IP address, service is refused for 30 s. Wait that out.
+            if (res.status === 429 || res.status === 503) backoff = Math.max(backoff, 31000);
             throw new RetryableError('HTTP ' + res.status);
           }
           if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -686,15 +808,24 @@
       }
       throw lastErr;
     }
+    // Request context shared by the requests of one action: cancel signal, progress note callback, pause between requests.
     const newCtx = (signal, onNote) => ({ signal, onNote, nextAt: 0, interval: INTERVAL });
+    // The endpoint silently cuts every answer at 1,000 rows. So: ask page by page (limit/offset) and go on while a page is full.
+    // Queries that can return more than 1,000 rows must have an ORDER BY, so that the pages do not overlap or skip rows.
     async function sparql(ctx, query) {
-      const j = await politeRequest(ctx, SPARQL_URL, {
-        method: 'POST',
-        headers: { 'Accept': 'application/sparql-results+json', 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ query }),
-      }, r => r.json());
-      return (j.results && j.results.bindings) || [];
+      const out = [];
+      for (let offset = 0; ; offset += PAGE) {
+        const rows = await politeRequest(ctx, SPARQL_URL, {
+          method: 'POST',
+          headers: { 'Accept': 'application/sparql-results+json', 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ query, limit: String(PAGE), offset: String(offset) }),
+        }, async r => { const j = await r.json(); return (j.results && j.results.bindings) || []; });
+        out.push(...rows);
+        if (rows.length < PAGE) return out;
+        if (ctx.onNote) ctx.onNote(`Large answer: ${out.length} rows so far…`);
+      }
     }
+    // NLM lookup service (simple JSON). kind: 'descriptor' or 'term'; match: 'exact' | 'contains' | 'startswith'; at most 50 results.
     async function lookup(ctx, kind, label, match, limit) {
       const p = new URLSearchParams({ label, match, limit: String(limit) });
       const j = await politeRequest(ctx, LOOKUP_URL + kind + '?' + p, {}, r => r.json());
@@ -748,17 +879,20 @@
       });
       return { trees, byTn };
     }
+    // Loads the tree around a heading (its ancestors and all narrower headings) and builds the forest for display and selection.
     async function fetchForest(ctx, heading) {
       if (!heading.trees.length) return buildForest(heading, []);
       const rows = (await sparql(ctx, treeQuery(heading.trees))).map(r => ({ uid: tail(r.d.value), label: r.l.value, tn: stripTn(r.tn.value) }));
       return buildForest(heading, rows);
     }
+    // MeSH keeps withdrawn content with the label prefix "[OBSOLETE]". It is left out of the search and of the results.
+    const isObsolete = label => /^\[OBSOLETE\]/i.test(String(label || ''));
     // Unique heading IDs to search. scope 'heading' = only the entered heading; 'tree' = plus all narrower headings,
     // minus every branch whose tree number is in `off`.
     function selectedUids(heading, forest, scope, off) {
       const set = new Set([heading.uid]);
       if (scope !== 'tree') return [...set];
-      const walk = nodes => { for (const n of nodes) { if (off && off.has(n.tn)) continue; set.add(n.uid); walk(n.children); } };
+      const walk = nodes => { for (const n of nodes) { if (off && off.has(n.tn)) continue; if (!isObsolete(n.label)) set.add(n.uid); walk(n.children); } };
       for (const t of forest.trees) walk(t.node.children);
       return [...set];
     }
@@ -791,7 +925,7 @@
           for (const [u, rs] of by) cache.set(u, rs);
         } catch (e) {
           if (e.name === 'AbortError') { cancelled = true; break; }
-          list.forEach(u => failed.add(u)); failed.message = e.message;
+          list.forEach(u => failed.add(u));
         }
         done += list.length;
         onProgress && onProgress(done, todo.length);
@@ -807,7 +941,7 @@
         if (r.kind === 'heading' && !o.heading) continue;
         if (r.kind === 'variant' && !o.variants) continue;
         if (o.noCommas && r.term.includes(',')) continue;
-        if (!r.term) continue;
+        if (!r.term || isObsolete(r.term) || isObsolete(r.heading)) continue;
         const k = r.term.toLowerCase() + '|' + r.uid + '|' + r.kind;
         if (!seen.has(k)) { seen.add(k); records.push(r); }
       }
@@ -822,6 +956,7 @@
       if (o.sort) list.sort((a, b) => a.term.localeCompare(b.term, 'en', { sensitivity: 'base' }) || a.term.localeCompare(b.term));
       return { records, terms: list.map(g => g.term), groups: list };
     }
+    // The terms as text: one per line, or "quoted" and joined with OR (for pasting into a search).
     function formatList(terms, fmt) {
       if (fmt === 'or') return terms.map(t => '"' + t.replace(/"/g, '') + '"').join(' OR ');
       return terms.join('\n');
@@ -832,10 +967,62 @@
       if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
       return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     };
+    // The table as CSV, one row per (term, heading) pair, in the order of the list. Every cell goes through csvCell().
     function toCsv(records, terms) {
       const order = new Map(terms.map((t, i) => [t.toLowerCase(), i]));
       const rows = [...records].sort((a, b) => order.get(a.term.toLowerCase()) - order.get(b.term.toLowerCase()));
       return ['term,type,mesh_heading,mesh_uid', ...rows.map(r => [csvCell(r.term), csvCell(KIND_LABEL[r.kind]), csvCell(r.heading), csvCell(r.uid)].join(','))].join('\n') + '\n';
+    }
+    // ----- Suggestions while typing (headings only; built to need as few requests as possible) -----
+    const SUGGEST_MIN = 4;        // letters/digits before the first request
+    const SUGGEST_DELAY = 500;    // ms of silence before a request is sent
+    const SUGGEST_FETCH = 50;     // the service's maximum per request
+    const SUGGEST_SHOW = 10;      // suggestions displayed
+    const WORD_SPLIT = /[^\p{L}\p{N}]+/u;
+    const isWord = s => /^[\p{L}\p{N}]+$/u.test(s);
+    // Text worth a suggestion request, lower-cased, or '' (too short, a Unique ID, a link, ...).
+    function suggestQuery(text) {
+      const p = parseInput(text);
+      if (p.kind !== 'label') return '';
+      const q = p.label.toLowerCase();
+      return q.replace(/[^\p{L}\p{N}]/gu, '').length >= SUGGEST_MIN ? q : '';
+    }
+    // The service matches the typed text at the start of a word (case-insensitive).
+    const hasWordStart = (label, q) => label.toLowerCase().split(WORD_SPLIT).some(w => w.startsWith(q));
+    // cache: Map query -> {items:[{uid,label}], complete}. 'complete' means the service returned fewer than the maximum,
+    // i.e. it listed every match. Then a longer single-word query that starts with a cached one needs no new request:
+    // every match of the longer word is also a match of the shorter one.
+    function suggestFromCache(cache, q) {
+      const hit = cache.get(q); if (hit) return hit;
+      if (!isWord(q)) return null;
+      for (const [k, v] of cache) {
+        if (v.complete && isWord(k) && q.startsWith(k)) {
+          const res = { items: v.items.filter(i => hasWordStart(i.label, q)), complete: true };
+          cache.set(q, res); return res;
+        }
+      }
+      return null;
+    }
+    // A heading whose name equals the typed text exactly, if one is already known (saves the exact-name lookup).
+    function exactFromCache(cache, label) {
+      const l = String(label).trim().toLowerCase();
+      for (const v of cache.values()) { const i = v.items.find(x => x.label.toLowerCase() === l); if (i) return i; }
+      return null;
+    }
+    // Orders suggestions: exact name first, then names starting with the typed text, then the rest; alphabetical within each group.
+    function rankSuggestions(items, q) {
+      const key = i => { const l = i.label.toLowerCase(); return l === q ? 0 : l.startsWith(q) ? 1 : 2; };
+      return [...items].sort((a, b) => key(a) - key(b) || a.label.localeCompare(b.label, 'en', { sensitivity: 'base' }));
+    }
+    // One attempt, no retries: a failed suggestion is simply not shown.
+    async function fetchSuggestions(q, signal) {
+      const p = new URLSearchParams({ label: q, match: 'contains', limit: String(SUGGEST_FETCH) });
+      const res = await fetchWithTimeout(LOOKUP_URL + 'descriptor?' + p, {}, signal, 15000);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const j = await res.json();
+      if (!Array.isArray(j)) throw new Error('unexpected answer');
+      const items = j.filter(r => UID_RE.test(tail(r.resource))).map(r => ({ uid: tail(r.resource), label: r.label }));
+      return { items, complete: j.length < SUGGEST_FETCH };
     }
     // </core>
 
@@ -844,21 +1031,35 @@
       const $ = id => document.getElementById(id);
       const termCache = new Map();
       let heading = null, forest = null, scope = 'tree', off = new Set(), open = new Set();
-      let controller = null, view = null, lastUids = [];
+      let controller = null, view = null;
       const MAX_ROWS = 3000;
 
-      const busy = on => { $('find').disabled = on; $('go').disabled = on; $('cancel').disabled = !on; };
-      const meshLink = (uid, label) => {
-        const a = document.createElement('a'); a.textContent = label; a.target = '_blank'; a.rel = 'noopener';
-        a.href = 'https://meshb.nlm.nih.gov/record/ui?ui=' + encodeURIComponent(uid); return a;
+      // Small DOM helper: el('span', { className: 'code', textContent: 'C08' }, child, 'text') -> <span class="code">C08…</span>
+      // Only ever sets text (never HTML), so text from the MeSH service cannot inject markup.
+      const el = (tag, props = {}, ...kids) => {
+        const { dataset, ...rest } = props;
+        const e = Object.assign(document.createElement(tag), rest);
+        if (dataset) Object.assign(e.dataset, dataset);
+        e.append(...kids);
+        return e;
       };
+      // Enables/disables the controls that must not be used while a request is running.
+      const busy = on => { $('find').disabled = on; $('go').disabled = on; $('cancel').disabled = !on; };
+      // A link to the heading in the MeSH Browser.
+      const meshLink = (uid, label) => el('a', {
+        textContent: label, target: '_blank', rel: 'noopener',
+        href: 'https://meshb.nlm.nih.gov/record/ui?ui=' + encodeURIComponent(uid),
+      });
 
       // ----- Step 1 -----
       async function find(input) {
+        cancelSugg(); closeSugg();
         if (controller) return;
         $('cands').hidden = true; $('cands').textContent = '';
         const p = parseInput(input);
         if (p.kind === 'empty') { $('findMsg').textContent = 'Please enter a MeSH heading.'; return; }
+        // A suggestion list already told us this exact heading: no lookup needed, go straight to its tree.
+        if (p.kind === 'label') { const hit = exactFromCache(suggCache, p.label); if (hit) return loadByUid(hit.uid); }
         controller = new AbortController(); busy(true);
         $('findMsg').textContent = 'Searching MeSH…';
         try {
@@ -872,6 +1073,22 @@
         }
         controller = null; busy(false);
       }
+      // Load a heading whose Unique ID is already known (picked from a list): one query for the heading, one for its tree.
+      async function loadByUid(uid) {
+        if (controller) return;
+        $('cands').hidden = true; $('cands').textContent = '';
+        controller = new AbortController(); busy(true); $('findMsg').textContent = 'Loading…';
+        try {
+          const h = await getHeading(newCtx(controller.signal), uid);
+          $('findMsg').textContent = '';
+          if (h) await chooseHeading(h);
+          else $('findMsg').textContent = 'That heading could not be loaded.';
+        } catch (e) {
+          $('findMsg').textContent = e.name === 'AbortError' ? 'Cancelled.' : 'The MeSH service could not be reached (' + e.message + ').';
+        }
+        controller = null; busy(false);
+      }
+      // Shows the headings to choose from when the input was ambiguous, an Entry Term, or only part of a name.
       function showCandidates(r) {
         $('findMsg').textContent = r.note || 'Several headings match. Pick one:';
         const box = $('cands'); box.hidden = false;
@@ -880,13 +1097,7 @@
           const l = document.createElement('span'); l.textContent = c.label;
           const u = document.createElement('span'); u.className = 'uid'; u.textContent = c.uid;
           b.append(l, u);
-          b.onclick = async () => {
-            if (controller) return;
-            controller = new AbortController(); busy(true); box.hidden = true; $('findMsg').textContent = 'Loading…';
-            try { const h = await getHeading(newCtx(controller.signal), c.uid); $('findMsg').textContent = ''; if (h) await chooseHeading(h); else $('findMsg').textContent = 'That heading could not be loaded.'; }
-            catch (e) { $('findMsg').textContent = e.name === 'AbortError' ? 'Cancelled.' : 'The MeSH service could not be reached (' + e.message + ').'; }
-            controller = null; busy(false);
-          };
+          b.onclick = () => loadByUid(c.uid);
           box.append(b);
         }
       }
@@ -901,8 +1112,10 @@
         $('hname').textContent = ''; $('hname').append(meshLink(h.uid, h.label));
         document.querySelectorAll('.hn').forEach(e => { e.textContent = h.label; });
         const total = new Set(f.trees.flatMap(t => descendants(t.node).map(n => n.uid))).size;
-        $('treeInfo').textContent = h.trees.length
-          ? `${h.label} (${h.uid}) has ${h.trees.length} tree number${h.trees.length === 1 ? '' : 's'}, so it appears in ${h.trees.length} place${h.trees.length === 1 ? '' : 's'} in MeSH. ${total ? total + ' narrower heading' + (total === 1 ? '' : 's') + ' lie below it.' : 'It has no narrower headings.'}`
+        const nTrees = h.trees.length;
+        $('treeInfo').textContent = nTrees
+          ? `${h.label} (${h.uid}) has ${plural(nTrees, 'tree number')}, so it appears in ${plural(nTrees, 'place')} in MeSH. `
+            + (total ? `${plural(total, 'narrower heading')} ${total === 1 ? 'lies' : 'lie'} below it.` : 'It has no narrower headings.')
           : `${h.label} (${h.uid}) is not part of any MeSH tree, so it has no narrower headings. Only the heading itself can be searched.`;
         const hasKids = total > 0;
         $('treeTools').hidden = !hasKids;
@@ -915,13 +1128,23 @@
       }
       const descendants = n => n.children.flatMap(c => [c, ...descendants(c)]);
 
+      // Draws one block per tree number: category > ancestors > the entered heading > its narrower headings.
       function renderTrees() {
         const host = $('trees'); host.textContent = '';
         if (!forest.trees.length) return;
         for (const t of forest.trees) {
-          const box = document.createElement('div'); box.className = 'tree';
-          const head = document.createElement('div'); head.className = 'treehead';
-          head.textContent = `Tree number ${t.tn}`; box.append(head);
+          const box = el('div', { className: 'tree' });
+          const head = el('div', { className: 'treehead' }, el('span', { textContent: `Tree number ${t.tn}` }));
+          if (t.node.children.length) {
+            // "Select all" / "Deselect all" for this tree (only usable when the exploded tree is chosen)
+            for (const [act, text, verb] of [['all', 'Select all', 'Tick'], ['none', 'Deselect all', 'Untick']]) {
+              head.append(el('button', {
+                type: 'button', className: 'small', textContent: text, disabled: scope !== 'tree',
+                title: `${verb} every heading below ${t.node.label} in this tree`, dataset: { act, tree: t.tn },
+              }));
+            }
+          }
+          box.append(head);
           const root = document.createElement('ul');
           // category > ancestors > heading
           let ul = root;
@@ -938,31 +1161,31 @@
         }
         refreshOff();
       }
-      function nodeRow(o) {
-        const row = document.createElement('div'); row.className = 'node' + (o.focus ? ' focus' : '');
-        const gap = document.createElement('span'); gap.className = 'gap'; row.append(gap);
-        const code = document.createElement('span'); code.className = 'code'; code.textContent = o.code; row.append(code);
-        if (o.plain || !o.uid) { const s = document.createElement('span'); s.textContent = o.label; row.append(s); }
-        else row.append(meshLink(o.uid, o.label));
-        return row;
+      function nodeRow(o) {   // a non-interactive row: the category and the ancestors above the entered heading
+        return el('div', { className: 'node' },
+          el('span', { className: 'gap' }),
+          el('span', { className: 'code', textContent: o.code }),
+          o.plain || !o.uid ? el('span', { textContent: o.label }) : meshLink(o.uid, o.label));
       }
       // One <li> per tree node; children are only built when the node is open (keeps big branches fast).
       function nodeLi(n, isFocus) {
         const li = document.createElement('li'); li.dataset.tn = n.tn;
-        const row = document.createElement('div'); row.className = 'node' + (isFocus ? ' focus' : '');
-        if (n.children.length) {
-          const tog = document.createElement('button'); tog.type = 'button'; tog.className = 'tog'; tog.dataset.act = 'tog';
-          tog.textContent = open.has(n.tn) ? '▾' : '▸'; tog.title = open.has(n.tn) ? 'Collapse' : 'Expand'; row.append(tog);
-        } else { const g = document.createElement('span'); g.className = 'gap'; row.append(g); }
-        if (!isFocus) { const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'sel'; cb.checked = !off.has(n.tn); cb.dataset.act = 'sel'; cb.title = 'Include this heading and everything below it'; row.append(cb); }
-        const code = document.createElement('span'); code.className = 'code'; code.textContent = n.tn; row.append(code);
-        row.append(meshLink(n.uid, n.label));
-        if (n.count) { const c = document.createElement('span'); c.className = 'n'; c.textContent = `(${n.count})`; c.title = n.count + ' narrower heading' + (n.count === 1 ? '' : 's') + ' below'; row.append(c); }
-        if (isFocus) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = 'your heading'; row.append(b); }
+        const row = el('div', { className: 'node' + (isFocus ? ' focus' : '') });
+        if (n.children.length) {      // expand / collapse arrow, or an empty slot of the same width
+          const isOpen = open.has(n.tn);
+          row.append(el('button', { type: 'button', className: 'tog', textContent: isOpen ? '▾' : '▸', title: isOpen ? 'Collapse' : 'Expand', dataset: { act: 'tog' } }));
+        } else row.append(el('span', { className: 'gap' }));
+        if (!isFocus) {               // the entered heading itself is always searched, so it has no checkbox
+          row.append(el('input', { type: 'checkbox', className: 'sel', checked: !off.has(n.tn), title: 'Include this heading and everything below it', dataset: { act: 'sel' } }));
+        }
+        row.append(el('span', { className: 'code', textContent: n.tn }), meshLink(n.uid, n.label));
+        if (n.count) row.append(el('span', { className: 'n', textContent: `(${n.count})`, title: plural(n.count, 'narrower heading') + ' below' }));
+        if (isFocus) row.append(el('span', { className: 'badge', textContent: 'your heading' }));
         li.append(row);
         if (open.has(n.tn) && n.children.length) li.append(childList(n));
         return li;
       }
+      // The <ul> with the (direct) children of a node.
       function childList(n) {
         const ul = document.createElement('ul');
         for (const c of n.children) ul.append(nodeLi(c, false));
@@ -984,6 +1207,7 @@
           const f = box.querySelector('.node.focus'); if (f) walk(f.parentElement, false);
         });
       }
+      // Expands or collapses one node of the tree.
       function toggleOpen(li) {
         const n = forest.byTn.get(li.dataset.tn) || forest.trees.map(t => t.node).find(x => x.tn === li.dataset.tn);
         const sub = li.querySelector(':scope > ul');
@@ -995,40 +1219,60 @@
         const t = e.target.closest('[data-act]'); if (!t) return;
         const li = t.closest('li');
         if (t.dataset.act === 'tog') toggleOpen(li);
+        else if (t.dataset.act === 'all' || t.dataset.act === 'none') setTree(t.dataset.tree, t.dataset.act === 'all');
         else if (t.dataset.act === 'sel') { if (t.checked) off.delete(li.dataset.tn); else off.add(li.dataset.tn); refreshOff(); updateSelection(); }
       });
+      // Tick (all = true) or untick every heading below the entered heading, in one tree. Unticking the first level is enough:
+      // a ticked-off branch takes everything below it with it. Ticking clears every exclusion in that tree.
+      function setTree(tn, all) {
+        const t = forest.trees.find(x => x.tn === tn); if (!t) return;
+        if (all) { const clear = n => { off.delete(n.tn); n.children.forEach(clear); }; t.node.children.forEach(clear); }
+        else t.node.children.forEach(c => off.add(c.tn));
+        refreshOff(); updateSelection();
+      }
       $('expandAll').onclick = () => { const add = n => { if (n.children.length) open.add(n.tn); n.children.forEach(add); }; forest.trees.forEach(t => add(t.node)); renderTrees(); };
       $('collapseAll').onclick = () => { open = new Set(); renderTrees(); };
 
+      // Unique IDs of the headings that the current choices (scope, ticked branches) would search.
       function currentUids() { return selectedUids(heading, forest, scope, off); }
+      // Updates the sentence about how many headings will be searched and how many requests that needs.
       function updateSelection() {
         const uids = currentUids(), n = uids.length;
-        const missing = uids.filter(u => !termCache.has(u)).length;
-        const req = Math.ceil(missing / CHUNK);
-        let txt;
-        if (scope === 'heading') txt = 'Only the heading itself will be searched.';
-        else txt = `${n} heading${n === 1 ? '' : 's'} will be searched: ${heading.label} and ${n - 1} narrower heading${n - 1 === 1 ? '' : 's'}${off.size ? ' (after your exclusions)' : ''}.`;
-        $('scopeHint').textContent = scope === 'tree' ? 'Untick a branch in the tree to leave it and everything below it out.' : 'The tree above is shown for orientation only.';
-        $('plan').textContent = (scope === 'tree' ? txt + ' ' : '') + (req ? `≈ ${req} request${req === 1 ? '' : 's'}, about ${Math.ceil(req * 1.5)} s.` : 'Already in the cache, no new requests needed.');
+        const missing = uids.filter(u => !termCache.has(u)).length;       // headings not fetched yet
+        const req = Math.ceil(missing / CHUNK);                           // at least this many requests; large answers need more
+        const what = scope === 'tree'
+          ? `${plural(n, 'heading')} will be searched: ${heading.label} and ${plural(n - 1, 'narrower heading')}${off.size ? ' (after your exclusions)' : ''}. `
+          : '';
+        $('scopeHint').textContent = scope === 'tree'
+          ? 'Untick a branch to leave it and everything below it out, or use Select all / Deselect all per tree. A heading that also appears in another tree stays selected there.'
+          : 'The tree above is shown for orientation only.';
+        $('plan').textContent = what + (req
+          ? `At least ${plural(req, 'request')} (more if answers are large), about ${Math.ceil(req * 1.5)} s or more.`
+          : 'Already in the cache, no new requests needed.');
       }
-      document.querySelectorAll('input[name=scope]').forEach(r => r.addEventListener('change', () => { scope = r.value; refreshOff(); updateSelection(); }));
+      document.querySelectorAll('input[name=scope]').forEach(r => r.addEventListener('change', () => {
+        scope = r.value; refreshOff(); updateSelection();
+        document.querySelectorAll('#trees .treehead button').forEach(b => { b.disabled = scope !== 'tree'; });
+      }));
 
       // ----- Step 3 -----
       async function run() {
         if (controller || !heading) return;
-        const uids = currentUids(); lastUids = uids;
+        const uids = currentUids();
         controller = new AbortController(); busy(true); $('results').hidden = false;
         $('msg').textContent = 'Working…'; $('bar').value = 0; $('bar').max = 1;
         const t0 = Date.now();
         const res = await fetchTerms(newCtx(controller.signal, n => { $('msg').textContent = n; }), uids, termCache, (d, n) => {
           $('bar').max = Math.max(n, 1); $('bar').value = d; $('msg').textContent = n ? `${d} of ${n} headings processed` : 'Using cached results.';
         });
-        view = { uids, failed: res.failed, cancelled: res.cancelled };
+        view = { uids, failed: res.failed };
         render();
         $('msg').textContent = res.cancelled ? 'Cancelled. The result below is incomplete.' : `Finished in ${((Date.now() - t0) / 1000).toFixed(1)} s.`;
         controller = null; busy(false); updateSelection();
       }
-      const opts = () => ({ heading: $('oHeading').checked, variants: $('oVariants').checked, noCommas: $('oComma').checked, sort: $('oSort').checked });
+      // The options below the tree, as read by assembleTerms().
+      const opts = () => ({ heading: $('oHeading').checked, variants: $('oVariants').checked, noCommas: !$('oComma').checked, sort: $('oSort').checked });
+      // Draws the result table and the counts from the cache, according to the current options. Called again whenever an option changes.
       function render() {
         if (!view) return;
         const a = assembleTerms(view.uids, termCache, opts());
@@ -1046,21 +1290,25 @@
         tb.append(frag);
         $('tableNote').textContent = a.groups.length > MAX_ROWS ? `Showing the first ${MAX_ROWS} of ${a.groups.length} terms. The copied and downloaded files contain all of them.` : '';
         const nFound = view.uids.filter(u => termCache.has(u)).length;
-        $('sTerms').textContent = `${a.terms.length} unique term${a.terms.length === 1 ? '' : 's'}`;
-        $('sHeads').textContent = `from ${nFound} heading${nFound === 1 ? '' : 's'}`;
-        const miss = view.uids.length - nFound;
-        $('sErr').textContent = miss ? `${miss} heading${miss === 1 ? '' : 's'} not retrieved` + (view.failed.size ? ' (errors)' : ' (cancelled)') : '';
+        $('sTerms').textContent = `${plural(a.terms.length, 'unique term')}`;
+        $('sHeads').textContent = `from ${plural(nFound, 'heading')}`;
+        const miss = view.uids.length - nFound;       // headings without Entry Terms in the cache: failed or cancelled
+        $('sErr').textContent = miss ? `${plural(miss, 'heading')} not retrieved` + (view.failed.size ? ' (errors)' : ' (cancelled)') : '';
         $('retryBtn').hidden = !miss;
         $('copyBtn').disabled = $('dlTxt').disabled = $('dlCsv').disabled = !a.terms.length;
         view.a = a;
       }
+      // Offers text as a file download (the file is made in the browser; nothing is uploaded).
       function download(name, text, type) {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([text], { type }));
         a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       }
+      // The list in the chosen format, for copying and downloading.
       const listText = () => formatList(view.a.terms, $('fmt').value) + ($('fmt').value === 'or' ? '' : '\n');
+      // The heading name as a file-name part: 'Asthma, Aspirin-Induced' -> 'asthma-aspirin-induced'.
       const slug = () => heading.label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || heading.uid;
+      // File name without extension, e.g. entry-terms-asthma-exploded.
       const fileBase = () => `entry-terms-${slug()}${scope === 'tree' ? '-exploded' : ''}`;
 
       ['oHeading', 'oVariants', 'oComma', 'oSort'].forEach(id => $(id).addEventListener('change', render));
@@ -1071,10 +1319,98 @@
       $('dlTxt').onclick = () => download(fileBase() + '.txt', listText(), 'text/plain');
       $('dlCsv').onclick = () => download(fileBase() + '.csv', toCsv(view.a.records, view.a.terms), 'text/csv');
 
+      // ----- Suggestions while typing -----
+      // Requests are rare by design: at least 4 characters, 500 ms of silence, one request at a time (a new one cancels the
+      // old one), answers kept in memory and reused, nothing while the tab is hidden, no retries, never for pasted text.
+      const suggCache = new Map();
+      let suggTimer = null, suggCtl = null, suggList = [], suggActive = -1;
+      // Stops a pending or running suggestion request.
+      function cancelSugg() { clearTimeout(suggTimer); suggTimer = null; if (suggCtl) { suggCtl.abort(); suggCtl = null; } }
+      // Hides the suggestion list.
+      function closeSugg() {
+        suggList = []; suggActive = -1;
+        $('sugg').hidden = true; $('sugg').textContent = '';
+        $('q').setAttribute('aria-expanded', 'false'); $('q').removeAttribute('aria-activedescendant');
+      }
+      // Shows the best matches of a suggestion answer (at most SUGGEST_SHOW), with the typed part in bold, and a note when there are more.
+      function showSugg(q, res) {
+        const ranked = rankSuggestions(res.items, q);
+        suggList = ranked.slice(0, SUGGEST_SHOW); suggActive = -1;
+        const box = $('sugg'); box.textContent = '';
+        suggList.forEach((it, i) => {
+          const row = document.createElement('div'); row.setAttribute('role', 'option'); row.id = 'sugg' + i;
+          const name = document.createElement('span');
+          const at = it.label.toLowerCase().indexOf(q);               // highlight the typed part when it is at the start of a word
+          if (at >= 0) { const b = document.createElement('b'); b.textContent = it.label.slice(at, at + q.length); name.append(it.label.slice(0, at), b, it.label.slice(at + q.length)); }
+          else name.textContent = it.label;
+          const uid = document.createElement('span'); uid.className = 'uid'; uid.textContent = it.uid;
+          row.append(name, uid);
+          row.addEventListener('mousedown', e => { e.preventDefault(); pickSugg(it); });   // before the input loses focus
+          box.append(row);
+        });
+        const note = document.createElement('div'); note.className = 'note';
+        const more = ranked.length - suggList.length;
+        note.textContent = !ranked.length ? `No heading has a word starting with "${q}". Press Find heading to search Entry Terms as well.`
+          : more > 0 || !res.complete ? `${res.complete ? ranked.length : ranked.length + '+'} matches. Type more letters to narrow them down.` : '';
+        if (note.textContent) box.append(note);
+        box.hidden = !box.childNodes.length;
+        $('q').setAttribute('aria-expanded', String(!box.hidden));
+      }
+      // A suggestion was chosen: load that heading directly (its Unique ID is known, so no name lookup is needed).
+      function pickSugg(it) { cancelSugg(); closeSugg(); $('q').value = it.label; loadByUid(it.uid); }
+      // Moves the highlighted suggestion up or down (arrow keys).
+      function moveSugg(d) {
+        if (!suggList.length) return;
+        suggActive = suggActive < 0 ? (d > 0 ? 0 : suggList.length - 1) : (suggActive + d + suggList.length) % suggList.length;
+        document.querySelectorAll('#sugg [role=option]').forEach((r, i) => r.classList.toggle('active', i === suggActive));
+        const row = $('sugg' + suggActive); $('q').setAttribute('aria-activedescendant', row.id); row.scrollIntoView({ block: 'nearest' });
+      }
+      // Asks the service for suggestions, unless the situation changed in the meantime (hidden tab, busy, text edited).
+      async function fetchSugg(q) {
+        suggTimer = null;
+        if (document.hidden || controller || suggestQuery($('q').value) !== q) return;
+        suggCtl = new AbortController(); const mine = suggCtl;
+        try {
+          const res = await fetchSuggestions(q, mine.signal);
+          suggCache.set(q, res);
+          if (suggCtl === mine && suggestQuery($('q').value) === q) showSugg(q, res);
+        } catch (e) { /* aborted or unavailable: show nothing */ }
+        if (suggCtl === mine) suggCtl = null;
+      }
+      $('q').addEventListener('input', e => {
+        cancelSugg();
+        const q = $('oSuggest').checked && !(e && e.inputType === 'insertFromPaste') ? suggestQuery($('q').value) : '';
+        if (!q) return closeSugg();
+        const hit = suggestFromCache(suggCache, q);
+        if (hit) return showSugg(q, hit);
+        closeSugg();
+        suggTimer = setTimeout(() => fetchSugg(q), SUGGEST_DELAY);
+      });
+      $('q').addEventListener('keydown', e => {
+        const open = !$('sugg').hidden && suggList.length > 0;
+        if (e.key === 'ArrowDown' && open) { e.preventDefault(); moveSugg(1); }
+        else if (e.key === 'ArrowUp' && open) { e.preventDefault(); moveSugg(-1); }
+        else if (e.key === 'Escape') { cancelSugg(); closeSugg(); }
+        else if (e.key === 'Enter') {
+          if (open && suggActive >= 0) { e.preventDefault(); pickSugg(suggList[suggActive]); }
+          else find($('q').value);
+        }
+      });
+      $('q').addEventListener('blur', () => { cancelSugg(); closeSugg(); });
+      $('oSuggest').addEventListener('change', () => { if (!$('oSuggest').checked) { cancelSugg(); closeSugg(); } });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) cancelSugg(); });
+
       $('find').onclick = () => find($('q').value);
-      $('q').addEventListener('keydown', e => { if (e.key === 'Enter') find($('q').value); });
-      $('clearBtn').onclick = () => { if (controller) controller.abort(); $('q').value = ''; $('findMsg').textContent = ''; $('cands').hidden = true; $('s2').hidden = true; $('results').hidden = true; heading = forest = view = null; $('q').focus(); };
-      window.__mesh = { find, run, state: () => ({ heading, forest, scope, off, view }) }; // handle for the headless tests
+      $('clearBtn').onclick = () => {
+        cancelSugg(); closeSugg();
+        if (controller) controller.abort();
+        $('q').value = ''; $('findMsg').textContent = '';
+        $('cands').hidden = $('s2').hidden = $('results').hidden = true;
+        heading = forest = view = null;
+        $('q').focus();
+      };
+      // Handle for the headless browser tests (they cannot reach variables inside this function). Not used by the page itself.
+      window.__mesh = { find, run, suggCache, state: () => ({ heading, forest, scope, off, view }) };
 
       // Light/dark toggle: icon shows the theme you would switch to.
       // Icons based on Lucide (sun; ISC licence; Copyright (c) 2026 Lucide Icons and Contributors) and
