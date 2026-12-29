@@ -14,6 +14,17 @@ const ok=(c,m)=>{ if(!c) fails++; log.push((c?'PASS ':'FAIL ')+m); };
   ok(api.parseInput('http://id.nlm.nih.gov/mesh/D001249').uid==='D001249','parse id url');
   ok(api.parseInput('Q000494').kind==='unsupported','parse qualifier');
   ok(api.parseInput('  \n ').kind==='empty','parse empty');
+  // database syntax pasted from search strategies is reduced to the heading name
+  const lab=(inp,want,name)=>{const r=api.parseInput(inp);ok(r.kind==='label'&&r.label===want,'parse '+(name||inp)+' -> '+want+(r.kind==='label'?'':' (got '+r.kind+')'));};
+  for (const [inp,want] of [['"Asthma"[Mesh]','Asthma'],['Asthma[MeSH Terms]','Asthma'],['"Asthma"[Mesh:NoExp]','Asthma'],['"Asthma/drug therapy"[Mesh]','Asthma'],['"Heart Attack"[MeSH Major Topic]','Heart Attack'],
+    ['exp Asthma/','Asthma'],['exp *Asthma/','Asthma'],['Asthma/dt','Asthma'],['asthma.sh.','asthma'],['exp Sprains and Strains/','Sprains and Strains'],
+    ['[mh Asthma]','Asthma'],['[mh ^"Asthma"/dt]','Asthma'],['MeSH descriptor: [Asthma] explode all trees','Asthma'],['MH "Asthma+"','Asthma'],['(MM "Asthma")','Asthma'],
+    ['MeSH: Asthma','Asthma'],['Sprains and Strains','Sprains and Strains']]) lab(inp,want);
+  // Unique ID in more shapes
+  for (const inp of ['MeSH: D001249','D001249 Asthma','https://id.nlm.nih.gov/mesh/D001249','https://www.ncbi.nlm.nih.gov/mesh/68001249','68001249']) ok(api.parseInput(inp).uid==='D001249','parse uid '+inp);
+  // several headings and tree numbers are refused, not looked up as a name
+  for (const inp of ['"Asthma"[Mesh] OR "Bronchitis"[Mesh]','exp Asthma/ or exp Bronchitis/','Asthma OR Bronchitis','[mh Asthma] or [mh Bronchitis]','C08.127.446']) ok(api.parseInput(inp).kind==='unsupported','parse refuses '+inp);
+  { const t0=performance.now(); for (const h of ['['.repeat(30000),'mh '.repeat(20000)+'[','"'.repeat(30000)+'A','exp '+'/'.repeat(30000),' '.repeat(50000)+'x']) api.parseInput(h); ok(performance.now()-t0<1000,'parseInput stays fast on hostile input'); }
   ok(JSON.stringify(api.ancestorsOf('C08.381.495.108'))==='["C08","C08.381","C08.381.495"]','ancestors');
   let threw=false; try{api.treeQuery(['C08"; DROP'])}catch(e){threw=true} ok(threw,'treeQuery rejects bad tn');
   threw=false; try{api.termsQuery(['D1 } x'])}catch(e){threw=true} ok(threw,'termsQuery rejects bad uid');
