@@ -70,6 +70,10 @@ The heading you type, and with suggestions switched on the partial text after 4 
 * In the CSV download, a cell that starts with `=`, `+`, `-` or `@` gets a leading `'`, so a spreadsheet program shows it as text instead of running it as a formula.
 * Protect your GitHub account with two-factor authentication if you host your own copy.
 
+## Tests
+
+Browser-based tests are in [`tests/`](tests/); run them with `tests/run.sh` (see [`tests/README.md`](tests/README.md)). They query the live MeSH service.
+
 ## Credits
 
 * Idea and method: Helge Knüttel's shell script [`fetch_mesh_entry_terms`](https://github.com/knh11545/cli4es/blob/main/bin/fetch_mesh_entry_terms). That script uses NCBI Entrez Direct; this tool uses the MeSH RDF service instead and contains no code from the script (the repository has no licence).

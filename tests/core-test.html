@@ -1,0 +1,67 @@
+<!DOCTYPE html><html><body><pre id="out">RUNNING</pre><script>
+const log=[]; let fails=0;
+const ok=(c,m)=>{ if(!c) fails++; log.push((c?'PASS ':'FAIL ')+m); };
+(async()=>{
+ try{
+  const src=await (await fetch('../index.html')).text();
+  const core=src.split('// <core>')[1].split('// </core>')[0];
+  const api=new Function(core+';return {parseInput,ancestorsOf,parentTn,treeQuery,termsQuery,findHeading,getHeading,fetchForest,selectedUids,fetchTerms,assembleTerms,formatList,toCsv,newCtx,buildForest,sparql};')();
+  const ctx=()=>api.newCtx(null,n=>log.push('note '+n));
+  // pure
+  ok(JSON.stringify(api.parseInput(' "Asthma" '))==='{"kind":"label","label":"Asthma"}','parse label');
+  ok(api.parseInput('d001249').uid==='D001249','parse uid');
+  ok(api.parseInput('https://meshb.nlm.nih.gov/record/ui?ui=D001249').uid==='D001249','parse browser url');
+  ok(api.parseInput('http://id.nlm.nih.gov/mesh/D001249').uid==='D001249','parse id url');
+  ok(api.parseInput('Q000494').kind==='unsupported','parse qualifier');
+  ok(api.parseInput('  \n ').kind==='empty','parse empty');
+  ok(JSON.stringify(api.ancestorsOf('C08.381.495.108'))==='["C08","C08.381","C08.381.495"]','ancestors');
+  let threw=false; try{api.treeQuery(['C08"; DROP'])}catch(e){threw=true} ok(threw,'treeQuery rejects bad tn');
+  threw=false; try{api.termsQuery(['D1 } x'])}catch(e){threw=true} ok(threw,'termsQuery rejects bad uid');
+  // live: exact
+  let r=await api.findHeading(ctx(),'asthma'); ok(r.status==='ok'&&r.heading.uid==='D001249'&&r.heading.label==='Asthma','find exact lowercase');
+  ok(JSON.stringify(r.heading.trees)===JSON.stringify(['C08.127.108','C08.381.495.108','C08.674.095','C20.543.480.680.095']),'asthma 4 tree numbers: '+JSON.stringify(r.heading.trees));
+  const h=r.heading;
+  const f=await api.fetchForest(ctx(),h);
+  ok(f.trees.length===4,'forest has 4 trees');
+  const t2=f.trees.find(t=>t.tn==='C08.381.495.108');
+  ok(t2.chain.map(c=>c.label).join('>')==='Respiratory Tract Diseases>Lung Diseases>Lung Diseases, Obstructive','chain labels: '+t2.chain.map(c=>c.label).join('>'));
+  ok(t2.node.children.map(c=>c.label).join('|')==='Asthma-Chronic Obstructive Pulmonary Disease Overlap Syndrome|Cough-Variant Asthma','children of asthma: '+t2.node.children.map(c=>c.label).join('|'));
+  const uAll=api.selectedUids(h,f,'tree',new Set()); const uOne=api.selectedUids(h,f,'heading',new Set());
+  ok(uOne.length===1&&uOne[0]==='D001249','scope heading => 1');
+  ok(uAll.length>=6,'scope tree => '+uAll.length+' uids');
+  const ex=new Set([t2.node.children[0].tn]); 
+  log.push('exclusion test: first child '+t2.node.children[0].label);
+  // entry terms Asthma only
+  const cache=new Map();
+  const res=await api.fetchTerms(ctx(),uOne,cache,null);
+  ok(res.failed.size===0,'no failures');
+  let a=api.assembleTerms(uOne,cache,{heading:true,variants:true,noCommas:false,sort:true});
+  ok(JSON.stringify(a.terms)===JSON.stringify(['Asthma','Asthma, Bronchial','Asthmas','Bronchial Asthma']),'Asthma terms == E-utilities DS_MeshTerms: '+JSON.stringify(a.terms));
+  a=api.assembleTerms(uOne,cache,{heading:false,variants:false,noCommas:false,sort:true});
+  ok(JSON.stringify(a.terms)===JSON.stringify(['Asthma, Bronchial','Bronchial Asthma']),'entry terms only: '+JSON.stringify(a.terms));
+  a=api.assembleTerms(uOne,cache,{heading:true,variants:true,noCommas:true,sort:true});
+  ok(JSON.stringify(a.terms)===JSON.stringify(['Asthma','Asthmas','Bronchial Asthma']),'no commas');
+  ok(api.formatList(['A b','C'],'or')==='"A b" OR "C"','OR format');
+  log.push(api.toCsv(a.records,a.terms).trim());
+  // exploded: all uids, timing
+  const t0=performance.now();
+  const res2=await api.fetchTerms(ctx(),uAll,cache,null);
+  const a2=api.assembleTerms(uAll,cache,{heading:true,variants:true,noCommas:false,sort:true});
+  log.push(`exploded asthma: ${uAll.length} headings, ${a2.terms.length} terms, failed ${res2.failed.size}, ${Math.round(performance.now()-t0)} ms`);
+  // entry-term input
+  r=await api.findHeading(ctx(),'heart attack'); ok(r.status==='choose'&&r.candidates.some(c=>c.label==='Myocardial Infarction'),'entry term -> choose: '+JSON.stringify(r).slice(0,200));
+  r=await api.findHeading(ctx(),'asthm'); ok(r.status==='choose'&&r.candidates[0].label.toLowerCase().startsWith('asthm'),'partial -> choose: '+(r.candidates||[]).slice(0,3).map(c=>c.label));
+  r=await api.findHeading(ctx(),'zzzqqqxx'); ok(r.status==='none','nonsense -> none');
+  r=await api.findHeading(ctx(),'D009369'); ok(r.status==='ok'&&r.heading.label==='Neoplasms','uid Neoplasms');
+  // heading w/o tree number: Check tag
+  r=await api.findHeading(ctx(),'Humans'); log.push('Humans: '+JSON.stringify(r.heading||r).slice(0,200));
+  // big branch: Neoplasms
+  const t1=performance.now();
+  const fn=await api.fetchForest(ctx(),r.status==='ok'?(await api.getHeading(ctx(),'D009369')):null);
+  const un=api.selectedUids({uid:'D009369'},fn,'tree',new Set());
+  log.push(`Neoplasms: ${fn.trees.length} trees, ${un.length} uids, forest in ${Math.round(performance.now()-t1)} ms`);
+ }catch(e){ fails++; log.push('EXCEPTION '+e.message+' '+(e.stack||'')); }
+ document.getElementById('out').textContent='DONE fails='+fails+'\n'+log.join('\n');
+ document.title='done';
+})();
+</script></body></html>

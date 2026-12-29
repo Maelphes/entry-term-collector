@@ -1,0 +1,29 @@
+<!DOCTYPE html><html><body><pre id="out">RUNNING</pre><iframe id="f" src="../index.html" style="width:1000px;height:900px"></iframe><script>
+const log=[]; let fails=0; const ok=(c,m)=>{ if(!c) fails++; log.push((c?'PASS ':'FAIL ')+m); };
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+document.getElementById('f').onload=async()=>{ try{
+  const w=document.getElementById('f').contentWindow,d=w.document,$=id=>d.getElementById(id);
+  $('q').value='Asthma'; $('find').click(); for(let i=0;i<300&&$('s2').hidden;i++) await sleep(100); await sleep(300);
+  const btn=(tn,act)=>d.querySelector(`#trees .treehead button[data-tree="${tn}"][data-act="${act}"]`);
+  const trees=[...d.querySelectorAll('#trees .treehead button[data-act=none]')].map(b=>b.dataset.tree); ok(trees.length===4,'one Deselect-all button per tree: '+trees);
+  ok([...d.querySelectorAll('#trees .treehead button')].length===8,'8 buttons (select + deselect per tree)');
+  const plan=()=>$('plan').textContent; const checks=tn=>[...d.querySelectorAll('#trees .tree')].find(b=>b.querySelector('.treehead').textContent.includes(tn)).querySelectorAll('input.sel');
+  ok(/7 headings/.test(plan()),'start: 7 headings: '+plan());
+  btn(trees[0],'none').click(); ok([...checks(trees[0])].every(c=>!c.checked),'Deselect all unticks every box in tree 1'); ok(/7 headings/.test(plan()),'still 7 (the headings stay selected through the other trees): '+plan());
+  ok(d.querySelector('#trees .tree li.dim')!==null,'deselected branches dimmed');
+  for(const t of trees.slice(1)) btn(t,'none').click();
+  ok(/1 heading will be searched|Only/.test(plan())||/ 0 narrower/.test(plan()),'all four deselected -> only the heading: '+plan());
+  btn(trees[1],'all').click(); ok([...checks(trees[1])].every(c=>c.checked),'Select all ticks tree 2'); ok(/3 headings/.test(plan()),'Asthma + 2 narrower = 3: '+plan());
+  // exclusions nested: untick one child, then Select all clears it
+  btn(trees[2],'all').click(); const first=checks(trees[2])[0]; first.click(); ok(!first.checked,'single untick works'); btn(trees[2],'all').click(); ok(first.checked,'Select all clears single exclusion');
+  // expand all, deselect, nested boxes unticked? (only first level carries the exclusion)
+  $('expandAll').click(); await sleep(200); btn(trees[2],'none').click(); ok(d.querySelectorAll('#trees .tree')[2].querySelectorAll('li.dim').length>=6,'children dimmed after Deselect all');
+  // heading-only scope disables buttons
+  d.querySelector('input[name=scope][value=heading]').click(); ok([...d.querySelectorAll('#trees .treehead button')].every(b=>b.disabled),'buttons disabled when scope = heading only');
+  d.querySelector('input[name=scope][value=tree]').click(); ok([...d.querySelectorAll('#trees .treehead button')].every(b=>!b.disabled),'buttons enabled again for exploded tree');
+  // heading without narrower terms: no buttons
+  $('q').value='Cough-Variant Asthma'; $('find').click(); for(let i=0;i<300&&$('hname').textContent!=='Cough-Variant Asthma';i++) await sleep(100); await sleep(300);
+  ok(d.querySelectorAll('#trees .treehead button').length===0,'leaf heading: no select buttons');
+ }catch(e){ fails++; log.push('EXC '+e.message+' '+e.stack); }
+ document.getElementById('out').textContent='DONE fails='+fails+'\n'+log.join('\n'); document.title='done'; };
+</script></body></html>

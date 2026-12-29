@@ -1,0 +1,48 @@
+<!DOCTYPE html><html><body><pre id="out">RUNNING</pre><iframe id="f" src="../index.html" style="width:1000px;height:900px"></iframe><script>
+const log=[]; let fails=0; const ok=(c,m)=>{ if(!c) fails++; log.push((c?'PASS ':'FAIL ')+m); };
+const wait=async(fn,ms=60000)=>{const t=Date.now(); while(Date.now()-t<ms){ if(fn()) return true; await new Promise(r=>setTimeout(r,100)); } return false;};
+document.getElementById('f').onload=async()=>{
+ try{
+  const w=document.getElementById('f').contentWindow, d=w.document, $=id=>d.getElementById(id);
+  $('q').value='Lung Diseases, Obstructive'; $('find').click();
+  ok(await wait(()=>!$('s2').hidden),'step 2 shown');
+  ok($('hname').textContent==='Lung Diseases, Obstructive','heading name shown');
+  const trees=d.querySelectorAll('#trees .tree'); ok(trees.length>=1,'trees rendered: '+trees.length);
+  ok(trees[0].querySelector('.node.focus')!==null,'focus node highlighted');
+  log.push('tree text: '+trees[0].innerText.replace(/\n+/g,' | ').slice(0,300));
+  const n0=w.__mesh.state();
+  // exploded count
+  log.push('plan: '+$('plan').textContent);
+  const planBefore=$('plan').textContent;
+  // untick first descendant checkbox
+  const cb=d.querySelector('#trees input.sel'); ok(!!cb,'has descendant checkboxes');
+  cb.click(); await new Promise(r=>setTimeout(r,100));
+  ok($('plan').textContent!==planBefore,'plan changes after excluding a branch: '+$('plan').textContent);
+  ok(cb.closest('li').classList.contains('dim'),'excluded branch dimmed');
+  // expand all
+  $('expandAll').click(); await new Promise(r=>setTimeout(r,200));
+  const kids=d.querySelectorAll('#trees input.sel').length; ok(kids>5,'expand all shows nodes: '+kids);
+  const dimmed=cb.closest('li').querySelectorAll('li input.sel:disabled').length; log.push('disabled descendants under excluded: '+dimmed);
+  // run
+  $('go').click(); ok(await wait(()=>/Finished|Cancelled/.test($('msg').textContent),90000),'run finished: '+$('msg').textContent);
+  ok(d.querySelectorAll('#tbody tr').length>20,'table rows: '+d.querySelectorAll('#tbody tr').length);
+  log.push('stats: '+$('sTerms').textContent+' '+$('sHeads').textContent+' '+$('sErr').textContent);
+  // scope only heading
+  d.querySelector('input[name=scope][value=heading]').click(); await new Promise(r=>setTimeout(r,100));
+  ok(/Only the heading/.test($('plan').textContent+$('scopeHint').textContent+d.body.innerText),'scope text present');
+  ok(d.querySelector('#trees li.dim')!==null,'descendants dimmed in heading-only scope');
+  $('go').click(); await wait(()=>/Finished/.test($('msg').textContent),30000);
+  ok(d.querySelectorAll('#tbody tr').length<30,'heading-only rows: '+d.querySelectorAll('#tbody tr').length+' '+$('sTerms').textContent);
+  // format
+  $('fmt').value='or'; const txt=w.__mesh.state().view.a.terms.map(t=>'"'+t+'"').join(' OR '); ok(txt.startsWith('"'),'or format ok');
+  // candidate flow
+  $('q').value='heart attack'; $('find').click(); ok(await wait(()=>!$('cands').hidden),'candidates shown');
+  log.push('cands: '+$('cands').innerText.replace(/\n/g,' / ')+' msg='+$('findMsg').textContent);
+  $('cands').querySelector('button').click(); ok(await wait(()=>$('hname').textContent==='Myocardial Infarction'),'chosen candidate loads heading');
+  // no-match
+  $('q').value='zzzqqqxx'; $('find').click(); ok(await wait(()=>/No MeSH/.test($('findMsg').textContent)),'no match message');
+  ok($('s2').hidden,'s2 hidden after no match'); 
+ }catch(e){ fails++; log.push('EXC '+e.message+' '+e.stack); }
+ document.getElementById('out').textContent='DONE fails='+fails+'\n'+log.join('\n'); document.title='done';
+};
+</script></body></html>

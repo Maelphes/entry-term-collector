@@ -1,0 +1,37 @@
+<!DOCTYPE html><html><body><pre id="out">RUNNING</pre><script>
+const log=[]; let fails=0; const ok=(c,m)=>{ if(!c) fails++; log.push((c?'PASS ':'FAIL ')+m); };
+(async()=>{ try{
+  const src=await (await fetch('../index.html')).text();
+  const core=src.split('// <core>')[1].split('// </core>')[0];
+  const api=new Function(core+';return {suggestQuery,suggestFromCache,exactFromCache,rankSuggestions,fetchSuggestions,hasWordStart,SUGGEST_MIN};')();
+  // query gating
+  ok(api.suggestQuery('ost')==='','3 chars => no request');
+  ok(api.suggestQuery('os t')==='','3 letters + space => no request');
+  ok(api.suggestQuery('Oste')==='oste','4 chars => request, lower-cased');
+  ok(api.suggestQuery('D001249')==='','UID => none');
+  ok(api.suggestQuery('https://meshb.nlm.nih.gov/record/ui?ui=D001249')==='','link => none');
+  ok(api.suggestQuery('   ')==='','blank => none');
+  // live: complete list 'arthr' (<50) then local refinement must equal the service's own answer
+  const base=await api.fetchSuggestions('arthr',null); ok(base.complete,'arthr complete: '+base.items.length);
+  const cache=new Map([['arthr',base]]);
+  for (const q of ['arthri','arthro','arthrit','arthroplasty']) {
+    const local=api.suggestFromCache(cache,q); const live=await api.fetchSuggestions(q,null);
+    const a=local.items.map(i=>i.uid).sort().join(), b=live.items.map(i=>i.uid).sort().join();
+    ok(a===b,`local refinement of "${q}" == live service (${local.items.length} vs ${live.items.length})`);
+  }
+  // incomplete list must NOT be reused
+  const inc=await api.fetchSuggestions('osteo',null); ok(!inc.complete,'osteo hits the 50 cap => incomplete');
+  ok(api.suggestFromCache(new Map([['osteo',inc]]),'osteoa')===null,'incomplete list not reused');
+  // multi-word never refined locally
+  ok(api.suggestFromCache(cache,'arthritis knee')===null,'multi-word => request');
+  // prefix must match: 'steo' is not refined from 'osteo'
+  ok(api.suggestFromCache(new Map([['arthr',base]]),'rthr')===null,'non-prefix => request');
+  // exact from cache
+  ok(api.exactFromCache(cache,'arthritis')&&api.exactFromCache(cache,'ARTHRITIS').uid==='D001168','exact (case-insens.) from cache');
+  ok(api.exactFromCache(cache,'nonsense')===null,'no exact => null');
+  // ranking
+  const r=api.rankSuggestions(inc.items,'osteo'); log.push('top5: '+r.slice(0,5).map(i=>i.label));
+  ok(r[0].label.toLowerCase().startsWith('osteo'),'starts-with ranked first');
+ }catch(e){ fails++; log.push('EXC '+e.message); }
+ document.getElementById('out').textContent='DONE fails='+fails+'\n'+log.join('\n'); document.title='done'; })();
+</script></body></html>

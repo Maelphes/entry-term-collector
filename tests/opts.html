@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><body><pre id="out">RUNNING</pre><iframe id="f" src="../index.html" style="width:1000px;height:900px"></iframe><script>
+const log=[]; let fails=0; const ok=(c,m)=>{ if(!c) fails++; log.push((c?'PASS ':'FAIL ')+m); };
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+document.getElementById('f').onload=async()=>{ try{
+  const w=document.getElementById('f').contentWindow,d=w.document,$=id=>d.getElementById(id);
+  const reqs=[]; const of=w.fetch.bind(w); w.fetch=(u,i)=>{ reqs.push(String(u).slice(0,60)); return of(u,i); };
+  for(const id of ['oHeading','oVariants','oComma','oSort']) ok($('results').contains($(id)),id+' is inside step 3');
+  ok(!$('s2').contains($('oComma')),'comma option no longer in step 2');
+  ok(!$('oComma').checked,'comma option unchecked by default'); ok(/Terms with commas/.test($('oComma').parentElement.textContent),'chip label reads "Terms with commas"');
+  $('q').value='Asthma'; $('find').click(); for(let i=0;i<300&&$('s2').hidden;i++) await sleep(100); await sleep(300);
+  $('go').click(); for(let i=0;i<300&&!/Finished/.test($('msg').textContent);i++) await sleep(100);
+  const terms=()=>[...d.querySelectorAll('#tbody tr td:first-child')].map(x=>x.textContent);
+  const t0=terms(); ok(t0.length>0&&t0.every(t=>!t.includes(',')),'default list is comma-free ('+t0.length+' terms): '+t0.slice(0,6).join(' | '));
+  const n=reqs.length; $('oComma').click(); await sleep(200);
+  const t1=terms(); ok(t1.some(t=>t.includes(',')),'ticking the option adds comma terms ('+t1.length+')'); ok(reqs.length===n,'toggling sends no request');
+  ok(t1.length>t0.length,'more terms with commas: '+t0.length+' -> '+t1.length);
+  $('oHeading').click(); $('oVariants').click(); await sleep(200); ok(reqs.length===n,'other options send no request either'); ok(terms().length<t1.length,'fewer terms without heading names and variants: '+terms().length);
+  $('oComma').click(); await sleep(100); ok(terms().every(t=>!t.includes(',')),'unticking removes commas again');
+ }catch(e){ fails++; log.push('EXC '+e.message+' '+e.stack); }
+ document.getElementById('out').textContent='DONE fails='+fails+'\n'+log.join('\n'); document.title='done'; };
+</script></body></html>

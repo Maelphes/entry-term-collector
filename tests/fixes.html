@@ -1,0 +1,24 @@
+<!DOCTYPE html><html><body><pre id="out">RUNNING</pre><script>
+const log=[]; let fails=0; const ok=(c,m)=>{ if(!c) fails++; log.push((c?'PASS ':'FAIL ')+m); };
+(async()=>{ try{
+  const calls=[]; const of=window.fetch.bind(window); window.fetch=(u,i)=>{ if(String(u).includes('/sparql')) calls.push(i&&i.body?i.body.get('offset'):'?'); return of(u,i); };
+  const src=await (await of('../index.html')).text(); const core=src.split('// <core>')[1].split('// </core>')[0];
+  const api=new Function(core+';return {findHeading,getHeading,fetchForest,selectedUids,fetchTerms,assembleTerms,newCtx,isObsolete,treeQuery,termsQuery,headingQuery,PAGE,CHUNK};')();
+  const ctx=()=>api.newCtx(null,null);
+  ok(api.isObsolete('[OBSOLETE] Cobra Venoms')&&!api.isObsolete('Cobra Venoms'),'isObsolete');
+  for (const q of [api.treeQuery(['C10']),api.termsQuery(['D001249']),api.headingQuery('D001249')]) ok(/LANG\(\?\w+\) = "en"/.test(q),'English-only filter present');
+  ok(/ORDER BY/.test(api.treeQuery(['C10']))&&/ORDER BY/.test(api.termsQuery(['D001249'])),'paged queries have ORDER BY');
+  const h=await api.getHeading(ctx(),'D002493'); ok(h&&h.label==='Central Nervous System Diseases','translated heading gets English label: '+(h&&h.label));
+  const r=await api.findHeading(ctx(),'Nervous System Diseases'); const f=await api.fetchForest(ctx(),r.heading);
+  ok(f.byTn.get('C10.228').label==='Central Nervous System Diseases','C10.228 node English: '+f.byTn.get('C10.228').label);
+  const count=n=>n.children.reduce((s,c)=>s+1+count(c),0); const nodes=count(f.trees[0].node);
+  ok(nodes===1544,'descendant nodes of C10 = 1544 (independent count): '+nodes);
+  ok(calls.includes('1000'),'tree answer was paged (offset 1000 requested): '+JSON.stringify(calls));
+  const u=api.selectedUids(r.heading,f,'tree',new Set()); ok(u.length===949,'949 headings (948 below + itself): '+u.length);
+  const cache=new Map(); const out=await api.fetchTerms(ctx(),u,cache,null); ok(out.failed.size===0,'no failed chunks');
+  const a=api.assembleTerms(u,cache,{heading:true,variants:true,noCommas:false,sort:true});
+  ok(!a.terms.some(t=>/^\[OBSOLETE\]/.test(t)),'no [OBSOLETE] terms in result'); log.push('terms: '+a.terms.length+' | sparql calls: '+calls.length);
+  ok(!a.records.some(x=>/[^\u0000-\u024F]/.test(x.heading)),'no translated heading names in records');
+ }catch(e){ fails++; log.push('EXC '+e.message+' '+e.stack); }
+ document.getElementById('out').textContent='DONE fails='+fails+'\n'+log.join('\n'); document.title='done'; })();
+</script></body></html>

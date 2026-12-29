@@ -1,0 +1,58 @@
+<!DOCTYPE html><html><body><pre id="out">RUNNING</pre><iframe id="f" src="../index.html" style="width:1000px;height:900px"></iframe><script>
+const log=[]; let fails=0; const ok=(c,m)=>{ if(!c) fails++; log.push((c?'PASS ':'FAIL ')+m); };
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const wait=async(fn,ms=20000)=>{const t=Date.now(); while(Date.now()-t<ms){ if(fn()) return true; await sleep(50);} return false;};
+document.getElementById('f').onload=async()=>{ try{
+  const w=document.getElementById('f').contentWindow, d=w.document, $=id=>d.getElementById(id);
+  const reqs=[]; const of=w.fetch.bind(w); w.fetch=(u,i)=>{ reqs.push(String(u).replace('https://id.nlm.nih.gov/mesh/','').slice(0,90)+((i&&i.method)?' ['+i.method+']':'')); return of(u,i); };
+  const type=(txt,inputType='insertText')=>{ $('q').focus(); $('q').value=txt; $('q').dispatchEvent(new w.InputEvent('input',{inputType,data:txt.slice(-1),bubbles:true})); };
+  const opts=()=>d.querySelectorAll('#sugg [role=option]');
+  // 1. below 4 characters: nothing
+  type('o'); type('os'); type('ost'); await sleep(900); ok(reqs.length===0,'<4 chars: 0 requests'); ok($('sugg').hidden,'no dropdown');
+  // 2. typing quickly "oste","osteo" -> one request after 500ms silence
+  type('oste'); await sleep(200); type('osteo'); await sleep(300); ok(reqs.length===0,'within 500 ms of last keystroke: still 0 requests');
+  ok(await wait(()=>opts().length>0),'dropdown appears'); ok(reqs.length===1,'one request for the burst: '+JSON.stringify(reqs));
+  ok(opts().length===10,'10 suggestions shown: '+opts().length);
+  ok(/osteo/i.test(opts()[0].textContent),'first suggestion matches: '+opts()[0].textContent);
+  ok(d.querySelector('#sugg .note')&&/50\+ matches/.test($('sugg').innerText),'note says more matches: '+(d.querySelector('#sugg .note')||{}).textContent);
+  ok(opts()[0].querySelector('b')&&opts()[0].querySelector('b').textContent.toLowerCase()==='osteo','typed part highlighted');
+  // 3. backspace to cached query -> no request
+  let c0=reqs.length; type('osteo'); await sleep(900); ok(reqs.length===c0,'retyping cached "osteo": no new request ('+(reqs.length-c0)+')'); ok(opts().length>0,'dropdown from cache');
+  // 4. paste: no suggestions
+  c0=reqs.length; type('osteoporosis','insertFromPaste'); await sleep(900); ok(reqs.length===c0,'paste: no request'); ok($('sugg').hidden,'paste: no dropdown');
+  // 5. UID / link: nothing
+  type('D001249'); await sleep(900); ok(reqs.length===c0,'UID: no request');
+  // 6. complete list then refine locally
+  reqs.length=0; type('arthr'); ok(await wait(()=>opts().length>0),'arthr suggestions'); ok(reqs.length===1,'arthr: 1 request');
+  type('arthro'); await sleep(900); ok(reqs.length===1,'arthro refined locally: still 1 request'); ok(opts().length>0,'arthro suggestions from cache: '+opts().length);
+  // 7. keyboard: down, down, up, Enter picks; and loads tree with only heading+tree requests (no lookup)
+  type('arthritis, gout'); ok(await wait(()=>opts().length>0,5000)||true,'');
+  await sleep(100);
+  const before=reqs.length;
+  type('arthritis'); ok(await wait(()=>opts().length>0),'arthritis suggestions');
+  const k=key=>$('q').dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+  k('ArrowDown'); ok(opts()[0].classList.contains('active'),'ArrowDown activates first'); k('ArrowDown'); ok(opts()[1].classList.contains('active'),'second');
+  k('ArrowUp'); ok(opts()[0].classList.contains('active'),'ArrowUp back to first');
+  const label=opts()[0].firstChild.textContent; const n0=reqs.length;
+  k('Enter'); ok(await wait(()=>!$('s2').hidden&&$('hname').textContent===label,30000),'Enter picks "'+label+'" and loads tree');
+  const after=reqs.slice(n0); log.push('requests after pick: '+JSON.stringify(after));
+  ok(after.length===2&&after.every(x=>x.startsWith('sparql')),'pick = 2 SPARQL requests, no lookup');
+  ok($('sugg').hidden,'dropdown closed after pick');
+  // 8. Find on an exactly known name: no lookup
+  log.push('before step 8: findDisabled='+$('find').disabled+' cacheKeys='+[...w.__mesh.suggCache.keys()].join('|')+' reqs='+reqs.length);
+  $('q').value=''; const r8=reqs.length; type('osteoarthritis'); const got8=await wait(()=>opts().length>0); ok(got8,'osteoarthritis suggestions'); log.push('step8 reqs: '+JSON.stringify(reqs.slice(r8))+' hidden='+$('sugg').hidden+' q='+$('q').value+' html='+$('sugg').innerHTML.slice(0,200));
+  await sleep(100); const n1=reqs.length; $('q').value='Osteoarthritis'; $('find').click(); ok(await wait(()=>$('hname').textContent==='Osteoarthritis',30000),'Find on known exact name loads it');
+  const after2=reqs.slice(n1); log.push('requests after Find: '+JSON.stringify(after2)); ok(after2.every(x=>x.startsWith('sparql')),'Find with cached exact name: no lookup request');
+  // 9. no matches note, Esc closes
+  const n2=reqs.length; type('zzzqqqxx'); await wait(()=>/No heading has a word/.test($('sugg').innerText),30000); ok(/No heading has a word/.test($('sugg').innerText),'no-match note: '+$('sugg').innerText.slice(0,80)+' | reqs since: '+JSON.stringify(reqs.slice(n2))+' | hidden='+$('sugg').hidden);
+  k('Escape'); ok($('sugg').hidden,'Esc closes');
+  // 10. checkbox off
+  $('oSuggest').click(); const n3=reqs.length; type('hepatitis'); await sleep(1000); ok(reqs.length===n3,'switched off: no request'); ok($('sugg').hidden,'switched off: no dropdown');
+  // 11. blur closes
+  $('oSuggest').click(); type('hepatit'); ok(await wait(()=>opts().length>0),'hepatit suggestions'); $('q').blur(); ok($('sugg').hidden,'blur closes');
+  // 12. only one request in flight / stale answers ignored: type A, wait 520ms, type B immediately
+  const n4=reqs.length; type('kidney'); await sleep(560); type('liver'); await sleep(1500);
+  ok(/liver/i.test(opts()[0]?opts()[0].textContent:''),'late answer for older text is not shown: '+(opts()[0]?opts()[0].textContent:'none'));
+ }catch(e){ fails++; log.push('EXC '+e.message+' '+e.stack); }
+ document.getElementById('out').textContent='DONE fails='+fails+'\n'+log.join('\n'); document.title='done'; };
+</script></body></html>
