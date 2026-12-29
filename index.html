@@ -547,7 +547,7 @@
         <!-- Heading suggestions, filled in by the script while you type -->
         <div id="sugg" class="sugg" role="listbox" aria-label="Suggested headings" hidden></div>
       </div>
-      <div class="hint">Main headings (descriptors) only. Part of a name is enough: matches at the start of a word are suggested. An Entry Term such as "Heart Attack" also works when you press <i>Find heading</i>: the tool then shows the heading it belongs to. A MeSH Browser link is accepted, too.</div>
+      <div class="hint">Main headings (descriptors) only. Part of a name is enough: matches at the start of a word are suggested. An Entry Term such as "Heart Attack" also works when you press <i>Find heading</i>: the tool then shows the heading it belongs to. A MeSH Browser link is accepted, too, and so is MeSH syntax pasted from a search strategy, such as <code>"Asthma"[Mesh]</code>, <code>exp Asthma/</code> or <code>[mh Asthma]</code>: it is reduced to the heading name (one heading at a time).</div>
       <div class="actions" style="margin-top:8px">
         <label class="inline"><input type="checkbox" id="oSuggest" checked> <span>Suggest headings while typing (from 4 characters, one request after you pause for half a second)</span></label>
       </div>
@@ -686,15 +686,44 @@
     // -> {kind:'uid', uid} | {kind:'label', label} | {kind:'unsupported', message} | {kind:'empty'}
     function parseInput(text) {
       let s = String(text || '').split(/\r?\n/).map(x => x.trim()).find(Boolean) || '';
-      s = s.replace(/^["'“‘]+|["'”’]+$/g, '').replace(/\s+/g, ' ').trim();
+      s = s.replace(/^["'\u201c\u2018`]+|["'\u201d\u2019`]+$/g, '').replace(/\s+/g, ' ').trim();
       if (!s) return { kind: 'empty' };
-      const m = /^(?:https?:\/\/\S*?(?:[?&]ui=|\/mesh\/))?([DQC]\d{3,9})(?:\.(?:html|json|rdf))?$/i.exec(s);
+      // 1. Unique IDs: D001249, "MeSH: D001249", "D001249 Asthma", MeSH Browser and id.nlm.nih.gov links, NCBI MeSH numbers (68001249)
+      const m = /^(?:https?:\/\/\S*?(?:[?&]ui=|\/mesh\/)|(?:mesh(?:\s*(?:id|ui|unique\s*id))?|ui|id)\s*[:=#]\s*)?([DQC]\d{3,9})(?:\.(?:html|json|rdf))?(?:\s.*)?$/i.exec(s);
       if (m) {
         const uid = m[1].toUpperCase();
         if (uid[0] === 'D') return { kind: 'uid', uid };
         const what = uid[0] === 'Q' ? 'Qualifiers (subheadings, Q…) have no tree of narrower headings here.' : 'Supplementary Concept Records (C…) are not part of the MeSH tree.';
         return { kind: 'unsupported', message: what + ' Enter a main heading (D…) instead.' };
       }
+      const ncbi = /^(?:https?:\/\/\S*?ncbi\.nlm\.nih\.gov\/mesh\/\??(?:term=)?)?(68\d{6})\b/i.exec(s);   // NCBI MeSH database: "6" + "8" + the six digits of D001249
+      if (ncbi) return { kind: 'uid', uid: 'D' + ncbi[1].slice(2) };
+      // A search link of the MeSH Browser, e.g. ...?q=Asthma
+      const q = /^https?:\/\/(?:[\w-]+\.)*nlm\.nih\.gov\/\S*?[?&](?:q|term)=([^&#\s]+)/i.exec(s);
+      if (q) { try { s = decodeURIComponent(q[1].replace(/\+/g, ' ')); } catch (e) { s = q[1]; } }
+      if (/^[A-Z]\d{2}(?:\.\d{2,4})+$/.test(s)) return { kind: 'unsupported', message: 'Tree numbers are not looked up. Enter the heading name or its Unique ID (D…).' };
+
+      // 2. Database syntax is unwrapped to the heading name. A string with several headings is refused.
+      const many = { kind: 'unsupported', message: 'This looks like several headings. Enter one MeSH heading at a time.' };
+      const tidy = x => x.replace(/^[\s("'\u201c\u2018*^]+|[\s)"'\u201d\u2019+*]+$/g, '').replace(/\s+/g, ' ').trim();
+      const noSub = x => x.replace(/\/.*$/, '');                                  // "Asthma/drug therapy" -> "Asthma"
+      let name = null;
+      const count = (re) => (s.match(re) || []).length;
+      const PUBMED = /\[\s*(?:mesh(?:\s+(?:terms|major\s+topic))?|mh|majr)\s*(?::\s*noexp)?\s*\]/gi;   // "Asthma"[Mesh], Asthma[MeSH Terms], [mh:noexp]
+      const OVID_SH = /\.sh\.$/i;                                                  // asthma.sh.
+      const OVID = /^(?:exp\s+)?\*?\s*(.+?)\s*\/\s*(?:[a-z]{2}(?:\s*[,\/]\s*[a-z]{2})*)?$/i;   // exp Asthma/   exp *Asthma/   Asthma/dt
+      const COCHRANE = /^\[\s*mh\s+\^?\s*(.+?)\s*\]$|^MeSH descriptor:\s*\[\s*(.+?)\s*\](?:\s+explode all trees)?$/i;   // [mh Asthma]   [mh ^"Asthma"/dt]
+      const EBSCO = /^\(?\s*M[HJM]\s+"(.+?)\+?"?\s*\)?$/i;                          // MH "Asthma+"   (MM "Asthma")
+      if (count(PUBMED) > 1 || count(/\[\s*mh\s/gi) > 1 || count(/\bM[HJM]\s+"/g) > 1 || count(/\.sh\./gi) > 1) return many;
+      if (count(PUBMED) === 1) name = tidy(noSub(s.replace(PUBMED, '')));
+      else if (OVID_SH.test(s)) name = tidy(s.replace(OVID_SH, '').replace(/^exp\s+/i, ''));
+      else if (COCHRANE.test(s)) { const c = COCHRANE.exec(s); name = tidy(noSub(c[1] || c[2])); }
+      else if (EBSCO.test(s)) name = tidy(EBSCO.exec(s)[1]);
+      else if (OVID.test(s)) { name = tidy(OVID.exec(s)[1]); if (name.includes('/')) return many; }   // a "/" left over: "exp A/ or exp B/"
+      if (name !== null) { if (!name) return { kind: 'empty' }; return { kind: 'label', label: name }; }
+      // 3. Plain text: "MeSH: Asthma" is allowed; "A OR B" is several headings
+      s = s.replace(/^mesh(?:\s+(?:terms?|headings?|descriptors?))?\s*[:=]\s*/i, '');
+      if (/\sOR\s/.test(s) || /["\u201d]\s+or\s+["\u201c]/i.test(s)) return many;
       return { kind: 'label', label: s };
     }
 

@@ -12,7 +12,17 @@ It returns the **Entry Terms**, the free-text synonyms that MeSH lists for each 
 ## How to use it
 
 1. Open `index.html` in a modern browser (or the hosted page, once published).
-2. Type a heading name or Unique ID and click *Find heading*. If the text is an Entry Term (e.g. "Heart Attack") or only part of a name, you get a short list to pick from. While you type, headings are also suggested (see [Suggestions while typing](#suggestions-while-typing)).
+2. Type a heading name or Unique ID and click *Find heading*. You can also paste what you have: a MeSH Browser or `id.nlm.nih.gov` link, a Unique ID with a label (`D001249 Asthma`), an NCBI MeSH number (`68001249`), or the MeSH syntax of a search strategy. The syntax is reduced to the heading name:
+
+   | Source | Examples |
+   |---|---|
+   | PubMed | `"Asthma"[Mesh]`, `Asthma[MeSH Terms]`, `"Asthma"[Mesh:NoExp]`, `"Asthma/drug therapy"[Mesh]` |
+   | Ovid | `exp Asthma/`, `exp *Asthma/`, `Asthma/dt`, `asthma.sh.` |
+   | Cochrane | `[mh Asthma]`, `[mh ^"Asthma"/dt]`, `MeSH descriptor: [Asthma] explode all trees` |
+   | EBSCO | `MH "Asthma+"`, `(MM "Asthma")` |
+
+   Only one heading at a time: a string with several headings (`... OR ...`) is refused with a message. Subheadings (qualifiers) are dropped, because Entry Terms belong to the heading. Tree numbers (`C08.127.446`) are not looked up.
+   If the text is an Entry Term (e.g. "Heart Attack") or only part of a name, you get a short list to pick from. While you type, headings are also suggested (see [Suggestions while typing](#suggestions-while-typing)).
 3. Check the tree(s). Choose *exploded tree* or *only the heading*. Untick branches you do not want, or use *Select all* / *Deselect all* above each tree. A heading that also appears in another tree stays selected through that tree.
 4. Click *Get Entry Terms*. Everything is retrieved once.
 5. Shape the list with the options above the result: heading names, lexical variants, terms with commas (off by default, so the list is comma-free), sorting. They only filter what was already retrieved, so they send no further requests. Then copy the list, or download it as `.txt` or as a `.csv` that shows which heading each term came from. The list can be one term per line, or `"quoted" terms joined with OR`.
